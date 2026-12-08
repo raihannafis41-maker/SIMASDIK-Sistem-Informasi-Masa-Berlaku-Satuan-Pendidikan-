@@ -1,0 +1,313 @@
+SIMASDIK/
+│
+├── app/
+│   │
+│   ├── Http/
+│   │   │
+│   │   ├── Controllers/
+│   │   │   │
+│   │   │   ├── Auth/
+│   │   │   │   ├── ControllerAuthLogin.php
+│   │   │   │   ├── ControllerAuthLogout.php
+│   │   │   │   └── ControllerAuthPassword.php
+│   │   │   │
+│   │   │   ├── Dashboard/
+│   │   │   │   ├── ControllerDashboardAdmin.php
+│   │   │   │   ├── ControllerDashboardPetugas.php
+│   │   │   │   └── ControllerDashboardKepala.php
+│   │   │   │
+│   │   │   ├── Master/
+│   │   │   │   ├── ControllerUser.php
+│   │   │   │   ├── ControllerJenisSekolah.php
+│   │   │   │   ├── ControllerKecamatan.php
+│   │   │   │   ├── ControllerDesa.php
+│   │   │   │   └── ControllerPengaturan.php
+│   │   │   │
+│   │   │   ├── Sekolah/
+│   │   │   │   ├── ControllerSekolah.php
+│   │   │   │   ├── ControllerSekolahAdmin.php
+│   │   │   │   └── ControllerSekolahKepala.php
+│   │   │   │
+│   │   │   ├── KepalaSekolah/
+│   │   │   │   └── ControllerKepalaSekolah.php
+│   │   │   │
+│   │   │   ├── Lokasi/
+│   │   │   │   ├── ControllerLokasi.php
+│   │   │   │   └── ControllerVerifikasiLokasi.php
+│   │   │   │
+│   │   │   ├── Dokumen/
+│   │   │   │   ├── ControllerJenisDokumen.php
+│   │   │   │   ├── ControllerDokumenSekolah.php
+│   │   │   │   ├── ControllerVerifikasiDokumen.php
+│   │   │   │   └── ControllerRiwayatDokumen.php
+│   │   │   │
+│   │   │   ├── MasaBerlaku/
+│   │   │   │   └── ControllerMasaBerlaku.php
+│   │   │   │
+│   │   │   ├── Pelayanan/
+│   │   │   │   ├── ControllerPermintaanPelayanan.php
+│   │   │   │   ├── ControllerAntrianPelayanan.php
+│   │   │   │   ├── ControllerAmbilTugas.php
+│   │   │   │   ├── ControllerStatusPetugas.php
+│   │   │   │   └── ControllerRiwayatPelayanan.php
+│   │   │   │
+│   │   │   ├── Notifikasi/
+│   │   │   │   ├── ControllerNotifikasi.php
+│   │   │   │   ├── ControllerAturanNotifikasi.php
+│   │   │   │   └── ControllerRiwayatNotifikasi.php
+│   │   │   │
+│   │   │   ├── Pengajuan/
+│   │   │   │   └── ControllerPengajuanPerubahan.php
+│   │   │   │
+│   │   │   ├── Laporan/
+│   │   │   │   └── ControllerLaporan.php
+│   │   │   │
+│   │   │   └── Riwayat/
+│   │   │       └── ControllerRiwayatAktivitas.php
+│   │   │
+│   │   └── Middleware/
+│   │       └── RoleMiddleware.php
+│   │
+│   ├── Models/
+│   │   ├── ModelUser.php
+│   │   ├── ModelJenisSekolah.php
+│   │   ├── ModelKecamatan.php
+│   │   ├── ModelDesa.php
+│   │   ├── ModelSekolah.php
+│   │   ├── ModelKepalaSekolah.php
+│   │   ├── ModelVerifikasiLokasi.php
+│   │   ├── ModelJenisDokumen.php
+│   │   ├── ModelDokumenSekolah.php
+│   │   ├── ModelRiwayatStatusDokumen.php
+│   │   ├── ModelJadwalKerjaPetugas.php
+│   │   ├── ModelStatusPetugas.php
+│   │   ├── ModelPermintaanPelayanan.php
+│   │   ├── ModelPetugasTugasAktif.php
+│   │   ├── ModelPelayananPetugas.php
+│   │   ├── ModelRiwayatPelayanan.php
+│   │   ├── ModelAturanNotifikasi.php
+│   │   ├── ModelRiwayatNotifikasi.php
+│   │   ├── ModelPengajuanPerubahanSekolah.php
+│   │   ├── ModelRiwayatAktivitas.php
+│   │   └── ModelPengaturanAplikasi.php
+│   │
+│   ├── Services/
+│   │   ├── MasaBerlakuService.php
+│   │   ├── LokasiService.php
+│   │   ├── PelayananService.php
+│   │   ├── WhatsAppService.php
+│   │   └── NotifikasiService.php
+│   │
+│   └── Console/
+│       └── Commands/
+│           └── KirimNotifikasiMasaBerlaku.php
+│
+├── bootstrap/
+│   └── app.php
+│
+├── config/
+│   ├── app.php
+│   ├── auth.php
+│   ├── database.php
+│   └── services.php
+│
+├── database/
+│   │
+│   ├── migrations/
+│   │   └── 2026_12_02_000000_create_database_simasdik.php
+│   │
+│   ├── seeders/
+│   │   └── DatabaseSeeder.php
+│   │
+│   └── factories/
+│
+├── public/
+│   ├── css/
+│   │   └── simasdik.css
+│   ├── js/
+│   │   └── simasdik.js
+│   ├── images/
+│   │   ├── logo.png
+│   │   └── gedung-sekolah.png
+│   └── storage/
+│
+├── resources/
+│   │
+│   ├── css/
+│   │   └── app.css
+│   │
+│   ├── js/
+│   │   └── app.js
+│   │
+│   └── views/
+│       │
+│       ├── landing/
+│       │   └── home.blade.php
+│       │
+│       ├── auth/
+│       │   └── login.blade.php
+│       │
+│       ├── layouts/
+│       │   │
+│       │   ├── admin/
+│       │   │   ├── navbar.blade.php
+│       │   │   ├── sidebar.blade.php
+│       │   │   └── footer.blade.php
+│       │   │
+│       │   ├── petugas/
+│       │   │   ├── navbar.blade.php
+│       │   │   ├── sidebar.blade.php
+│       │   │   └── footer.blade.php
+│       │   │
+│       │   ├── kepala/
+│       │   │   ├── navbar.blade.php
+│       │   │   ├── sidebar.blade.php
+│       │   │   └── footer.blade.php
+│       │   │
+│       │   ├── appadmin.blade.php
+│       │   ├── appetugas.blade.php
+│       │   └── appkepala.blade.php
+│       │
+│       ├── admin/
+│       │   │
+│       │   ├── dashboard/
+│       │   │   └── index.blade.php
+│       │   │
+│       │   ├── user/
+│       │   │   ├── index.blade.php
+│       │   │   ├── create.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── show.blade.php
+│       │   │
+│       │   ├── sekolah/
+│       │   │   ├── index.blade.php
+│       │   │   ├── create.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── show.blade.php
+│       │   │
+│       │   ├── kepalasekolah/
+│       │   │   ├── index.blade.php
+│       │   │   ├── create.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── show.blade.php
+│       │   │
+│       │   ├── wilayah/
+│       │   │   ├── kecamatan/
+│       │   │   │   ├── index.blade.php
+│       │   │   │   ├── create.blade.php
+│       │   │   │   └── edit.blade.php
+│       │   │   └── desa/
+│       │   │       ├── index.blade.php
+│       │   │       ├── create.blade.php
+│       │   │       └── edit.blade.php
+│       │   │
+│       │   ├── dokumen/
+│       │   │   ├── index.blade.php
+│       │   │   ├── show.blade.php
+│       │   │   ├── verifikasi.blade.php
+│       │   │   └── riwayat.blade.php
+│       │   │
+│       │   ├── masaberlaku/
+│       │   │   └── index.blade.php
+│       │   │
+│       │   ├── pelayanan/
+│       │   │   ├── index.blade.php
+│       │   │   └── show.blade.php
+│       │   │
+│       │   ├── notifikasi/
+│       │   │   ├── aturan/
+│       │   │   │   ├── index.blade.php
+│       │   │   │   ├── create.blade.php
+│       │   │   │   └── edit.blade.php
+│       │   │   └── riwayat/
+│       │   │       └── index.blade.php
+│       │   │
+│       │   ├── laporan/
+│       │   │   └── index.blade.php
+│       │   │
+│       │   ├── pengaturan/
+│       │   │   └── index.blade.php
+│       │   │
+│       │   └── riwayataktivitas/
+│       │       └── index.blade.php
+│       │
+│       ├── petugas/
+│       │   │
+│       │   ├── dashboard.blade.php
+│       │   │
+│       │   ├── sekolah/
+│       │   │   ├── index.blade.php
+│       │   │   ├── create.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── show.blade.php
+│       │   │
+│       │   ├── lokasi/
+│       │   │   ├── peta.blade.php
+│       │   │   └── verifikasi.blade.php
+│       │   │
+│       │   ├── kepalasekolah/
+│       │   │   ├── index.blade.php
+│       │   │   ├── create.blade.php
+│       │   │   └── edit.blade.php
+│       │   │
+│       │   ├── dokumen/
+│       │   │   ├── index.blade.php
+│       │   │   ├── create.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── show.blade.php
+│       │   │
+│       │   ├── pelayanan/
+│       │   │   ├── antrian/
+│       │   │   │   ├── index.blade.php
+│       │   │   │   └── show.blade.php
+│       │   │   ├── tugasaktif/
+│       │   │   │   └── index.blade.php
+│       │   │   └── riwayat/
+│       │   │       └── index.blade.php
+│       │   │
+│       │   └── profil/
+│       │       └── edit.blade.php
+│       │
+│       └── kepala/
+│           │
+│           ├── dashboard.blade.php
+│           │
+│           ├── sekolah/
+│           │   ├── index.blade.php
+│           │   └── show.blade.php
+│           │
+│           ├── dokumen/
+│           │   ├── index.blade.php
+│           │   ├── show.blade.php
+│           │   └── pengajuan.blade.php
+│           │
+│           ├── masaberlaku/
+│           │   └── index.blade.php
+│           │
+│           ├── pengajuan/
+│           │   ├── index.blade.php
+│           │   ├── create.blade.php
+│           │   └── show.blade.php
+│           │
+│           ├── notifikasi/
+│           │   └── index.blade.php
+│           │
+│           └── profil/
+│               └── edit.blade.php
+│
+├── routes/
+│   ├── web.php
+│   └── console.php
+│
+├── storage/
+│   └── app/
+│       └── private/
+│           ├── dokumen-sekolah/
+│           └── arsip-dokumen/
+│
+├── .env
+├── artisan
+├── composer.json
+├── composer.lock
+├── package.json
+└── vite.config.js
