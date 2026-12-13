@@ -139,7 +139,7 @@ class ControllerAturanNotifikasi extends Controller
             ]);
 
         return redirect()
-            ->route('admin.notifikasi.aturan.index')
+            ->route('admin.aturan-notifikasi.index')
             ->with('success', 'Aturan notifikasi berhasil diperbarui.');
     }
 

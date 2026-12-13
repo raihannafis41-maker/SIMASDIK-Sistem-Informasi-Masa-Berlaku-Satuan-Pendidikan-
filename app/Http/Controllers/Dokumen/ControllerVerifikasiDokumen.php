@@ -5,40 +5,54 @@ namespace App\Http\Controllers\Dokumen;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class ControllerVerifikasiDokumen extends Controller
 {
-    private function admin()
+    /**
+     * Memeriksa pengguna yang sedang login.
+     */
+    private function pengguna()
     {
         $user = auth('web')->user();
 
-        abort_unless($user && $user->role === 'admin' && $user->aktif, 403);
+        abort_unless(
+            $user && $user->aktif &&
+                in_array($user->role, ['admin', 'petugas']),
+            403
+        );
 
         return $user;
     }
 
     /**
-     * Daftar seluruh dokumen sekolah untuk Admin.
-     * Menggunakan View bersama admin.dokumen.index.
+     * Memastikan dokumen termasuk sekolah milik Petugas.
+     */
+    private function periksaAksesSekolah($user, int $idsekolah): void
+    {
+        if ($user->role === 'petugas') {
+            $akses = DB::table('sekolah')
+                ->where('idsekolah', $idsekolah)
+                ->where('dibuatoleh', $user->iduser)
+                ->exists();
+
+            abort_unless($akses, 403, 'Anda tidak memiliki akses ke dokumen sekolah ini.');
+        }
+    }
+
+    /**
+     * Daftar seluruh dokumen untuk Admin.
      */
     public function daftar(Request $request)
     {
-        $this->admin();
+        $user = $this->pengguna();
+
+        abort_unless($user->role === 'admin', 403);
 
         $query = DB::table('dokumensekolah')
-            ->join(
-                'sekolah',
-                'dokumensekolah.idsekolah',
-                '=',
-                'sekolah.idsekolah'
-            )
-            ->join(
-                'jenisdokumen',
-                'dokumensekolah.idjenisdokumen',
-                '=',
-                'jenisdokumen.idjenisdokumen'
-            )
+            ->join('sekolah', 'dokumensekolah.idsekolah', '=', 'sekolah.idsekolah')
+            ->join('jenisdokumen', 'dokumensekolah.idjenisdokumen', '=', 'jenisdokumen.idjenisdokumen')
             ->select(
                 'dokumensekolah.*',
                 'sekolah.namasekolah',
@@ -58,10 +72,7 @@ class ControllerVerifikasiDokumen extends Controller
         }
 
         if ($request->filled('statusverifikasi')) {
-            $query->where(
-                'dokumensekolah.statusverifikasi',
-                $request->statusverifikasi
-            );
+            $query->where('dokumensekolah.statusverifikasi', $request->statusverifikasi);
         }
 
         $dokumen = $query
@@ -73,25 +84,15 @@ class ControllerVerifikasiDokumen extends Controller
     }
 
     /**
-     * Daftar dokumen yang menunggu atau sudah diproses untuk verifikasi.
+     * Daftar dokumen untuk Admin dan Petugas.
      */
     public function index(Request $request)
     {
-        $this->admin();
+        $user = $this->pengguna();
 
         $query = DB::table('dokumensekolah')
-            ->join(
-                'sekolah',
-                'dokumensekolah.idsekolah',
-                '=',
-                'sekolah.idsekolah'
-            )
-            ->join(
-                'jenisdokumen',
-                'dokumensekolah.idjenisdokumen',
-                '=',
-                'jenisdokumen.idjenisdokumen'
-            )
+            ->join('sekolah', 'dokumensekolah.idsekolah', '=', 'sekolah.idsekolah')
+            ->join('jenisdokumen', 'dokumensekolah.idjenisdokumen', '=', 'jenisdokumen.idjenisdokumen')
             ->select(
                 'dokumensekolah.*',
                 'sekolah.namasekolah',
@@ -99,11 +100,16 @@ class ControllerVerifikasiDokumen extends Controller
                 'jenisdokumen.namadokumen'
             );
 
+        if ($user->role === 'petugas') {
+            $query->where('sekolah.dibuatoleh', $user->iduser);
+        }
+
         if ($request->filled('cari')) {
             $cari = $request->cari;
 
             $query->where(function ($q) use ($cari) {
                 $q->where('sekolah.namasekolah', 'like', "%{$cari}%")
+                    ->orWhere('sekolah.npsn', 'like', "%{$cari}%")
                     ->orWhere('dokumensekolah.nomordokumen', 'like', "%{$cari}%")
                     ->orWhere('jenisdokumen.namadokumen', 'like', "%{$cari}%");
             });
@@ -123,32 +129,24 @@ class ControllerVerifikasiDokumen extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.dokumen.verifikasi.index', compact('dokumen'));
+        $view = $user->role === 'admin'
+            ? 'admin.dokumen.verifikasi.index'
+            : 'petugas.dokumen.verifikasi.index';
+
+        return view($view, compact('dokumen'));
     }
 
+    /**
+     * Detail dokumen.
+     */
     public function show(int $id)
     {
-        $this->admin();
+        $user = $this->pengguna();
 
         $dokumen = DB::table('dokumensekolah')
-            ->join(
-                'sekolah',
-                'dokumensekolah.idsekolah',
-                '=',
-                'sekolah.idsekolah'
-            )
-            ->join(
-                'jenisdokumen',
-                'dokumensekolah.idjenisdokumen',
-                '=',
-                'jenisdokumen.idjenisdokumen'
-            )
-            ->leftJoin(
-                'user',
-                'dokumensekolah.diverifikasioleh',
-                '=',
-                'user.iduser'
-            )
+            ->join('sekolah', 'dokumensekolah.idsekolah', '=', 'sekolah.idsekolah')
+            ->join('jenisdokumen', 'dokumensekolah.idjenisdokumen', '=', 'jenisdokumen.idjenisdokumen')
+            ->leftJoin('user', 'dokumensekolah.diverifikasioleh', '=', 'user.iduser')
             ->where('dokumensekolah.iddokumen', $id)
             ->select(
                 'dokumensekolah.*',
@@ -161,12 +159,21 @@ class ControllerVerifikasiDokumen extends Controller
 
         abort_if(!$dokumen, 404, 'Dokumen tidak ditemukan.');
 
-        return view('admin.dokumen.verifikasi.show', compact('dokumen'));
+        $this->periksaAksesSekolah($user, $dokumen->idsekolah);
+
+        $view = $user->role === 'admin'
+            ? 'admin.dokumen.verifikasi.show'
+            : 'petugas.dokumen.verifikasi.show';
+
+        return view($view, compact('dokumen'));
     }
 
+    /**
+     * Download dokumen.
+     */
     public function download(int $id)
     {
-        $this->admin();
+        $user = $this->pengguna();
 
         $dokumen = DB::table('dokumensekolah')
             ->where('iddokumen', $id)
@@ -174,22 +181,27 @@ class ControllerVerifikasiDokumen extends Controller
 
         abort_if(!$dokumen, 404, 'Dokumen tidak ditemukan.');
 
+        $this->periksaAksesSekolah($user, $dokumen->idsekolah);
+
         abort_unless(
-            \Illuminate\Support\Facades\Storage::disk('local')
-                ->exists($dokumen->filedokumen),
+            $dokumen->filedokumen &&
+                Storage::disk('local')->exists($dokumen->filedokumen),
             404,
             'File dokumen tidak ditemukan.'
         );
 
-        return \Illuminate\Support\Facades\Storage::disk('local')->download(
+        return Storage::disk('local')->download(
             $dokumen->filedokumen,
             'dokumen-' . $dokumen->iddokumen
         );
     }
 
+    /**
+     * Memproses verifikasi dokumen.
+     */
     public function update(Request $request, int $id)
     {
-        $admin = $this->admin();
+        $user = $this->pengguna();
 
         $data = $request->validate([
             'statusverifikasi' => [
@@ -206,13 +218,15 @@ class ControllerVerifikasiDokumen extends Controller
             ],
         ]);
 
-        DB::transaction(function () use ($id, $admin, $data, $request) {
+        DB::transaction(function () use ($id, $user, $data, $request) {
             $dokumen = DB::table('dokumensekolah')
                 ->where('iddokumen', $id)
                 ->lockForUpdate()
                 ->first();
 
             abort_if(!$dokumen, 404, 'Dokumen tidak ditemukan.');
+
+            $this->periksaAksesSekolah($user, $dokumen->idsekolah);
 
             if ($dokumen->statusverifikasi !== 'menunggu') {
                 abort(422, 'Dokumen ini sudah pernah diproses.');
@@ -223,7 +237,7 @@ class ControllerVerifikasiDokumen extends Controller
             DB::table('dokumensekolah')
                 ->where('iddokumen', $id)
                 ->update([
-                    'diverifikasioleh' => $admin->iduser,
+                    'diverifikasioleh' => $user->iduser,
                     'statusverifikasi' => $statusBaru,
                     'diverifikasipada' => now(),
                     'catatan' => $data['catatan'] ?? null,
@@ -242,7 +256,7 @@ class ControllerVerifikasiDokumen extends Controller
 
             DB::table('riwayatstatusdokumen')->insert([
                 'iddokumen' => $id,
-                'iduser' => $admin->iduser,
+                'iduser' => $user->iduser,
                 'statuslama' => $dokumen->statusverifikasi,
                 'statusbaru' => $statusBaru,
                 'keterangan' => $data['catatan'] ?? 'Status verifikasi dokumen diperbarui.',
@@ -250,7 +264,7 @@ class ControllerVerifikasiDokumen extends Controller
             ]);
 
             DB::table('riwayataktivitas')->insert([
-                'iduser' => $admin->iduser,
+                'iduser' => $user->iduser,
                 'aktivitas' => 'Memproses verifikasi dokumen sekolah',
                 'tabelreferensi' => 'dokumensekolah',
                 'idreferensi' => $id,
@@ -267,8 +281,12 @@ class ControllerVerifikasiDokumen extends Controller
             ]);
         });
 
+        $route = $user->role === 'admin'
+            ? 'admin.dokumen.verifikasi.index'
+            : 'petugas.dokumen.index';
+
         return redirect()
-            ->route('admin.dokumen.verifikasi.index')
+            ->route($route)
             ->with('success', 'Verifikasi dokumen berhasil disimpan.');
     }
 }

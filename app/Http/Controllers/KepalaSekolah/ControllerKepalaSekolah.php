@@ -5,7 +5,6 @@ namespace App\Http\Controllers\KepalaSekolah;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -28,18 +27,7 @@ class ControllerKepalaSekolah extends Controller
     }
 
     /**
-     * Memastikan sekolah merupakan milik Petugas.
-     */
-    private function sekolahPetugas(int $idsekolah)
-    {
-        return DB::table('sekolah')
-            ->where('idsekolah', $idsekolah)
-            ->where('dibuatoleh', $this->petugas()->iduser)
-            ->first();
-    }
-
-    /**
-     * Daftar Kepala Sekolah.
+     * Daftar Kepala Sekolah milik Petugas.
      */
     public function index(Request $request)
     {
@@ -52,30 +40,27 @@ class ControllerKepalaSekolah extends Controller
                 '=',
                 'sekolah.idsekolah'
             )
-            ->leftJoin(
-                'user',
-                'kepalasekolah.iduser',
-                '=',
-                'user.iduser'
-            )
             ->where('sekolah.dibuatoleh', $user->iduser)
             ->select(
                 'kepalasekolah.*',
                 'sekolah.namasekolah',
                 'sekolah.npsn',
-                'user.username'
+                'sekolah.alamat'
             );
 
+        // Pencarian nama, NIK, nama sekolah, atau NPSN.
         if ($request->filled('cari')) {
-            $cari = $request->cari;
+            $cari = trim($request->cari);
 
             $query->where(function ($q) use ($cari) {
                 $q->where('kepalasekolah.nama', 'like', "%{$cari}%")
                     ->orWhere('kepalasekolah.nik', 'like', "%{$cari}%")
-                    ->orWhere('sekolah.namasekolah', 'like', "%{$cari}%");
+                    ->orWhere('sekolah.namasekolah', 'like', "%{$cari}%")
+                    ->orWhere('sekolah.npsn', 'like', "%{$cari}%");
             });
         }
 
+        // Filter berdasarkan sekolah jika parameter dikirim.
         if ($request->filled('idsekolah')) {
             $query->where(
                 'kepalasekolah.idsekolah',
@@ -83,6 +68,7 @@ class ControllerKepalaSekolah extends Controller
             );
         }
 
+        // Filter status aktif atau tidak aktif.
         if ($request->filled('statusaktif')) {
             $query->where(
                 'kepalasekolah.statusaktif',
@@ -139,72 +125,41 @@ class ControllerKepalaSekolah extends Controller
             ],
 
             'nama' => ['required', 'string', 'max:150'],
-            'nik' => ['nullable', 'digits:16'],
-            'nohp' => ['nullable', 'string', 'max:20'],
+            'nik' => ['required', 'digits:16'],
+            'nohp' => ['required', 'string', 'max:20'],
             'whatsapp' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:150'],
             'tanggalmulai' => ['required', 'date'],
-
-            'persetujuanwhatsapp' => [
-                'required',
-                'boolean',
-            ],
-
-            'iduser' => [
-                'nullable',
-                'integer',
-                Rule::exists('user', 'iduser')
-                    ->where('role', 'kepala_sekolah')
-                    ->where('aktif', 1),
-            ],
-
-            'buatakun' => ['nullable', 'boolean'],
-
-            'username' => [
-                'required_if:buatakun,1',
-                'nullable',
-                'string',
-                'max:60',
-                'unique:user,username',
-            ],
-
-            'password' => [
-                'required_if:buatakun,1',
-                'nullable',
-                'string',
-                'min:8',
-                'confirmed',
-            ],
+            'persetujuanwhatsapp' => ['required', 'boolean'],
         ]);
 
-        if (!empty($data['iduser']) && !empty($data['buatakun'])) {
-            throw ValidationException::withMessages([
-                'iduser' => 'Pilih akun yang sudah ada atau buat akun baru, bukan keduanya.',
-            ]);
-        }
-
         if (
-            !empty($data['persetujuanwhatsapp']) &&
+            (bool) $data['persetujuanwhatsapp'] &&
             empty($data['whatsapp'])
         ) {
             throw ValidationException::withMessages([
-                'whatsapp' => 'Nomor WhatsApp wajib diisi jika persetujuan notifikasi diberikan.',
+                'whatsapp' => 'Nomor WhatsApp wajib diisi jika Kepala Sekolah menyetujui notifikasi.',
             ]);
         }
 
         DB::transaction(function () use ($data, $user) {
-
             $tanggalMulai = $data['tanggalmulai'];
 
-            // Periksa jabatan aktif pada sekolah milik Petugas.
+            // Pastikan sekolah masih terverifikasi dan milik Petugas.
             $sekolah = DB::table('sekolah')
                 ->where('idsekolah', $data['idsekolah'])
                 ->where('dibuatoleh', $user->iduser)
+                ->where('statuspendataan', 'terverifikasi')
                 ->lockForUpdate()
                 ->first();
 
-            abort_if(!$sekolah, 404, 'Data sekolah tidak ditemukan.');
+            abort_if(
+                !$sekolah,
+                404,
+                'Sekolah tidak ditemukan atau belum terverifikasi.'
+            );
 
+            // Periksa Kepala Sekolah yang masih aktif.
             $jabatanAktif = DB::table('kepalasekolah')
                 ->where('idsekolah', $data['idsekolah'])
                 ->where('statusaktif', 1)
@@ -218,6 +173,7 @@ class ControllerKepalaSekolah extends Controller
                     ]);
                 }
 
+                // Akhiri jabatan sebelumnya tanpa menghapus riwayat.
                 DB::table('kepalasekolah')
                     ->where('idkepala', $jabatanAktif->idkepala)
                     ->update([
@@ -230,31 +186,14 @@ class ControllerKepalaSekolah extends Controller
                     ]);
             }
 
-            // Gunakan akun yang sudah ada.
-            $iduser = $data['iduser'] ?? null;
-
-            // Buat akun baru jika diminta.
-            if (!empty($data['buatakun'])) {
-                $iduser = DB::table('user')->insertGetId([
-                    'nama' => $data['nama'],
-                    'username' => $data['username'],
-                    'email' => $data['email'] ?? null,
-                    'nohp' => $data['nohp'] ?? null,
-                    'password' => Hash::make($data['password']),
-                    'role' => 'kepala_sekolah',
-                    'aktif' => 1,
-                    'createdat' => now(),
-                    'updatedat' => now(),
-                ]);
-            }
-
-            // Simpan riwayat jabatan Kepala Sekolah.
+            // Simpan data Kepala Sekolah.
+            // Login Kepala Sekolah menggunakan NPSN.
             DB::table('kepalasekolah')->insert([
                 'idsekolah' => $data['idsekolah'],
-                'iduser' => $iduser,
+                'iduser' => null,
                 'nama' => $data['nama'],
-                'nik' => $data['nik'] ?? null,
-                'nohp' => $data['nohp'] ?? null,
+                'nik' => $data['nik'],
+                'nohp' => $data['nohp'],
                 'whatsapp' => $data['whatsapp'] ?? null,
                 'email' => $data['email'] ?? null,
                 'tanggalmulai' => $tanggalMulai,
@@ -286,23 +225,21 @@ class ControllerKepalaSekolah extends Controller
                 '=',
                 'sekolah.idsekolah'
             )
-            ->leftJoin(
-                'user',
-                'kepalasekolah.iduser',
-                '=',
-                'user.iduser'
-            )
             ->where('kepalasekolah.idkepala', $id)
             ->where('sekolah.dibuatoleh', $user->iduser)
             ->select(
                 'kepalasekolah.*',
                 'sekolah.namasekolah',
                 'sekolah.npsn',
-                'user.username'
+                'sekolah.alamat'
             )
             ->first();
 
-        abort_if(!$kepala, 404, 'Data Kepala Sekolah tidak ditemukan.');
+        abort_if(
+            !$kepala,
+            404,
+            'Data Kepala Sekolah tidak ditemukan.'
+        );
 
         return view(
             'petugas.kepalasekolah.show',
@@ -329,7 +266,11 @@ class ControllerKepalaSekolah extends Controller
             ->select('kepalasekolah.*')
             ->first();
 
-        abort_if(!$kepala, 404, 'Data Kepala Sekolah tidak ditemukan.');
+        abort_if(
+            !$kepala,
+            404,
+            'Data Kepala Sekolah tidak ditemukan.'
+        );
 
         $sekolah = DB::table('sekolah')
             ->where('dibuatoleh', $user->iduser)
@@ -365,53 +306,56 @@ class ControllerKepalaSekolah extends Controller
             ->select('kepalasekolah.*')
             ->first();
 
-        abort_if(!$kepala, 404, 'Data Kepala Sekolah tidak ditemukan.');
+        abort_if(
+            !$kepala,
+            404,
+            'Data Kepala Sekolah tidak ditemukan.'
+        );
 
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
-            'nik' => ['nullable', 'digits:16'],
-            'nohp' => ['nullable', 'string', 'max:20'],
+            'nik' => ['required', 'digits:16'],
+            'nohp' => ['required', 'string', 'max:20'],
             'whatsapp' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:150'],
             'persetujuanwhatsapp' => ['required', 'boolean'],
         ]);
 
         if (
-            $data['persetujuanwhatsapp'] &&
+            (bool) $data['persetujuanwhatsapp'] &&
             empty($data['whatsapp'])
         ) {
             throw ValidationException::withMessages([
-                'whatsapp' => 'Nomor WhatsApp wajib diisi jika persetujuan notifikasi diberikan.',
+                'whatsapp' => 'Nomor WhatsApp wajib diisi jika Kepala Sekolah menyetujui notifikasi.',
             ]);
         }
 
-        DB::transaction(function () use ($data, $kepala) {
+        // Reset verifikasi WhatsApp hanya jika nomor atau persetujuan berubah.
+        $whatsappBerubah =
+            $kepala->whatsapp !== ($data['whatsapp'] ?? null);
 
-            DB::table('kepalasekolah')
-                ->where('idkepala', $kepala->idkepala)
-                ->update([
-                    'nama' => $data['nama'],
-                    'nik' => $data['nik'] ?? null,
-                    'nohp' => $data['nohp'] ?? null,
-                    'whatsapp' => $data['whatsapp'] ?? null,
-                    'email' => $data['email'] ?? null,
-                    'persetujuanwhatsapp' => $data['persetujuanwhatsapp'],
-                    'whatsappdiverifikasiat' => null,
-                    'updatedat' => now(),
-                ]);
+        $persetujuanBerubah =
+            (int) $kepala->persetujuanwhatsapp !==
+            (int) $data['persetujuanwhatsapp'];
 
-            // Sinkronkan data akun jika Kepala Sekolah memiliki akun.
-            if ($kepala->iduser) {
-                DB::table('user')
-                    ->where('iduser', $kepala->iduser)
-                    ->update([
-                        'nama' => $data['nama'],
-                        'email' => $data['email'] ?? null,
-                        'nohp' => $data['nohp'] ?? null,
-                        'updatedat' => now(),
-                    ]);
-            }
-        });
+        $whatsappDiverifikasiAt = (
+            $whatsappBerubah || $persetujuanBerubah
+        )
+            ? null
+            : $kepala->whatsappdiverifikasiat;
+
+        DB::table('kepalasekolah')
+            ->where('idkepala', $kepala->idkepala)
+            ->update([
+                'nama' => $data['nama'],
+                'nik' => $data['nik'],
+                'nohp' => $data['nohp'],
+                'whatsapp' => $data['whatsapp'] ?? null,
+                'email' => $data['email'] ?? null,
+                'persetujuanwhatsapp' => $data['persetujuanwhatsapp'],
+                'whatsappdiverifikasiat' => $whatsappDiverifikasiAt,
+                'updatedat' => now(),
+            ]);
 
         return redirect()
             ->route('petugas.kepalasekolah.index')
@@ -438,7 +382,11 @@ class ControllerKepalaSekolah extends Controller
             ->select('kepalasekolah.*')
             ->first();
 
-        abort_if(!$kepala, 404, 'Data Kepala Sekolah tidak ditemukan.');
+        abort_if(
+            !$kepala,
+            404,
+            'Data Kepala Sekolah tidak ditemukan.'
+        );
 
         if (!$kepala->statusaktif) {
             return back()->with(
@@ -447,15 +395,13 @@ class ControllerKepalaSekolah extends Controller
             );
         }
 
-        DB::transaction(function () use ($kepala) {
-            DB::table('kepalasekolah')
-                ->where('idkepala', $kepala->idkepala)
-                ->update([
-                    'statusaktif' => 0,
-                    'tanggalselesai' => now()->toDateString(),
-                    'updatedat' => now(),
-                ]);
-        });
+        DB::table('kepalasekolah')
+            ->where('idkepala', $kepala->idkepala)
+            ->update([
+                'statusaktif' => 0,
+                'tanggalselesai' => now()->toDateString(),
+                'updatedat' => now(),
+            ]);
 
         return redirect()
             ->route('petugas.kepalasekolah.index')

@@ -8,6 +8,8 @@ use App\Models\ModelDokumenSekolah;
 use App\Models\ModelPermintaanPelayanan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Carbon\Carbon;
 
 class ControllerLaporan extends Controller
 {
@@ -16,11 +18,37 @@ class ControllerLaporan extends Controller
      */
     private function user()
     {
-        return Auth::guard('web')->user();
+        $user = Auth::guard('web')->user();
+
+        abort_unless(
+            $user &&
+                $user->aktif &&
+                in_array($user->role, [
+                    'admin',
+                    'petugas',
+                    'kepala_sekolah',
+                ]),
+            403,
+            'Anda tidak memiliki akses ke laporan.'
+        );
+
+        return $user;
     }
 
     /**
-     * Menentukan akses data sekolah berdasarkan role.
+     * Menentukan tampilan laporan berdasarkan role.
+     */
+    private function viewLaporan($user, string $jenisTampilan)
+    {
+        if ($user->role === 'petugas') {
+            return 'petugas.laporan.' . $jenisTampilan;
+        }
+
+        return 'admin.laporan.' . $jenisTampilan;
+    }
+
+    /**
+     * Query sekolah sesuai hak akses pengguna.
      */
     private function querySekolah()
     {
@@ -46,7 +74,7 @@ class ControllerLaporan extends Controller
     }
 
     /**
-     * Menentukan akses data dokumen berdasarkan role.
+     * Query dokumen sesuai hak akses pengguna.
      */
     private function queryDokumen()
     {
@@ -74,67 +102,78 @@ class ControllerLaporan extends Controller
     }
 
     /**
-     * Menampilkan halaman utama laporan.
+     * Menghitung status masa berlaku dokumen.
      */
-    public function index()
+    private function statusMasaBerlaku($dokumen): array
     {
-        $user = $this->user();
+        if ($dokumen->statusdokumen === 'digantikan') {
+            return [
+                'kode' => 'digantikan',
+                'label' => 'Digantikan',
+            ];
+        }
 
-        abort_unless(
-            in_array($user->role, [
-                'admin',
-                'petugas',
-                'kepala_sekolah',
-            ]),
-            403
+        if ($dokumen->statusdokumen === 'tidak_berlaku') {
+            return [
+                'kode' => 'tidak_berlaku',
+                'label' => 'Tidak Berlaku',
+            ];
+        }
+
+        if ($dokumen->statusverifikasi !== 'terverifikasi') {
+            return [
+                'kode' => 'menunggu_verifikasi',
+                'label' => 'Menunggu Verifikasi',
+            ];
+        }
+
+        if (!$dokumen->tanggalberakhir) {
+            return [
+                'kode' => 'berlaku',
+                'label' => 'Berlaku',
+            ];
+        }
+
+        $sisaHari = Carbon::today()->diffInDays(
+            Carbon::parse($dokumen->tanggalberakhir)->startOfDay(),
+            false
         );
 
-        return view('admin.laporan.index');
+        if ($sisaHari < 0) {
+            return [
+                'kode' => 'kedaluwarsa',
+                'label' => 'Kedaluwarsa',
+            ];
+        }
+
+        if ($sisaHari === 0) {
+            return [
+                'kode' => 'berakhir_hari_ini',
+                'label' => 'Berakhir Hari Ini',
+            ];
+        }
+
+        if ($sisaHari <= 30) {
+            return [
+                'kode' => 'segera_berakhir',
+                'label' => 'Segera Berakhir',
+            ];
+        }
+
+        return [
+            'kode' => 'berlaku',
+            'label' => 'Berlaku',
+        ];
     }
 
     /**
-     * Laporan data sekolah.
+     * Memeriksa periode tanggal.
      */
-    public function sekolah(Request $request)
+    private function filterTanggal($query, Request $request, string $kolom)
     {
-        $user = $this->user();
-
-        abort_unless(
-            in_array($user->role, [
-                'admin',
-                'petugas',
-                'kepala_sekolah',
-            ]),
-            403
-        );
-
-        $query = $this->querySekolah();
-
-        if ($request->filled('statuspendataan')) {
-            $query->where(
-                'statuspendataan',
-                $request->statuspendataan
-            );
-        }
-
-        if ($request->filled('statusoperasional')) {
-            $query->where(
-                'statusoperasional',
-                $request->statusoperasional
-            );
-        }
-
-        if ($request->filled('idjenis')) {
-            $query->where('idjenis', $request->idjenis);
-        }
-
-        if ($request->filled('iddesa')) {
-            $query->where('iddesa', $request->iddesa);
-        }
-
         if ($request->filled('tanggalmulai')) {
             $query->whereDate(
-                'createdat',
+                $kolom,
                 '>=',
                 $request->tanggalmulai
             );
@@ -142,261 +181,343 @@ class ControllerLaporan extends Controller
 
         if ($request->filled('tanggalakhir')) {
             $query->whereDate(
-                'createdat',
+                $kolom,
                 '<=',
                 $request->tanggalakhir
             );
         }
 
-        $sekolah = $query
-            ->latest('idsekolah')
-            ->paginate(20)
-            ->withQueryString();
-
-        $totalSekolah = (clone $this->querySekolah())->count();
-
-        return view('laporan.sekolah', compact(
-            'sekolah',
-            'totalSekolah'
-        ));
+        return $query;
     }
 
     /**
-     * Laporan dokumen sekolah.
+     * Membuat pagination untuk hasil laporan.
      */
-    public function dokumen(Request $request)
+    private function pagination($data, Request $request)
     {
-        $user = $this->user();
+        $perHalaman = 20;
+        $halaman = LengthAwarePaginator::resolveCurrentPage();
 
-        abort_unless(
-            in_array($user->role, [
-                'admin',
-                'petugas',
-                'kepala_sekolah',
-            ]),
-            403
+        return new LengthAwarePaginator(
+            $data->forPage($halaman, $perHalaman)->values(),
+            $data->count(),
+            $perHalaman,
+            $halaman,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
         );
-
-        $query = $this->queryDokumen();
-
-        if ($request->filled('statusverifikasi')) {
-            $query->where(
-                'statusverifikasi',
-                $request->statusverifikasi
-            );
-        }
-
-        if ($request->filled('statusdokumen')) {
-            $query->where(
-                'statusdokumen',
-                $request->statusdokumen
-            );
-        }
-
-        if ($request->filled('idjenisdokumen')) {
-            $query->where(
-                'idjenisdokumen',
-                $request->idjenisdokumen
-            );
-        }
-
-        if ($request->filled('tanggalmulai')) {
-            $query->whereDate(
-                'tanggalterbit',
-                '>=',
-                $request->tanggalmulai
-            );
-        }
-
-        if ($request->filled('tanggalakhir')) {
-            $query->whereDate(
-                'tanggalterbit',
-                '<=',
-                $request->tanggalakhir
-            );
-        }
-
-        $dokumen = $query
-            ->latest('iddokumen')
-            ->paginate(20)
-            ->withQueryString();
-
-        $totalDokumen = (clone $this->queryDokumen())->count();
-
-        return view('laporan.dokumen', compact(
-            'dokumen',
-            'totalDokumen'
-        ));
     }
 
     /**
-     * Laporan masa berlaku dokumen.
+     * Halaman utama laporan.
      */
-    public function masaBerlaku(Request $request)
+    public function index(Request $request)
     {
         $user = $this->user();
 
-        abort_unless(
-            in_array($user->role, [
-                'admin',
-                'petugas',
-                'kepala_sekolah',
-            ]),
-            403
-        );
+        $jenis = $request->get('jenis', 'sekolah');
 
-        $query = $this->queryDokumen()
-            ->where('statusverifikasi', 'terverifikasi')
-            ->where('statusdokumen', 'aktif');
+        $data = collect();
+        $kolom = [];
+        $ringkasan = [];
 
-        if ($request->filled('statusmasa')) {
-            $hariIni = now()->toDateString();
-            $batas30Hari = now()->addDays(30)->toDateString();
+        /*
+        |--------------------------------------------------------------------------
+        | LAPORAN DATA SEKOLAH
+        |--------------------------------------------------------------------------
+        */
+        if ($jenis === 'sekolah') {
+            $query = $this->querySekolah();
 
-            switch ($request->statusmasa) {
-                case 'berlaku':
-                    $query->where(function ($q) use ($batas30Hari) {
-                        $q->whereNull('tanggalberakhir')
-                            ->orWhere('tanggalberakhir', '>', $batas30Hari);
-                    });
-                    break;
+            $this->filterTanggal($query, $request, 'createdat');
 
-                case 'segera_berakhir':
-                    $query->whereDate('tanggalberakhir', '>', $hariIni)
-                        ->whereDate('tanggalberakhir', '<=', $batas30Hari);
-                    break;
+            $sekolah = $query
+                ->orderBy('namasekolah')
+                ->get();
 
-                case 'berakhir_hari_ini':
-                    $query->whereDate('tanggalberakhir', $hariIni);
-                    break;
+            $data = $sekolah->map(function ($item) {
+                return [
+                    'namasekolah' => $item->namasekolah,
+                    'npsn' => $item->npsn,
+                    'jenis' => $item->jenisSekolah->namajenis
+                        ?? $item->jenisSekolah->namasekolah
+                        ?? '-',
+                    'statuspendataan' => $item->statuspendataan ?? '-',
+                    'statusoperasional' => $item->statusoperasional ?? '-',
+                    'createdat' => $item->createdat
+                        ? Carbon::parse($item->createdat)->format('d-m-Y')
+                        : '-',
+                ];
+            });
 
-                case 'kedaluwarsa':
-                    $query->whereDate('tanggalberakhir', '<', $hariIni);
-                    break;
+            $kolom = [
+                'namasekolah' => 'Nama Sekolah',
+                'npsn' => 'NPSN',
+                'jenis' => 'Jenis Sekolah',
+                'statuspendataan' => 'Status Pendataan',
+                'statusoperasional' => 'Status Operasional',
+                'createdat' => 'Tanggal Pendataan',
+            ];
+
+            $ringkasan = [
+                'total_sekolah' => $sekolah->count(),
+            ];
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | LAPORAN DATA DOKUMEN
+        |--------------------------------------------------------------------------
+        */ elseif ($jenis === 'dokumen') {
+            $query = $this->queryDokumen();
+
+            if ($request->filled('statusverifikasi')) {
+                $query->where(
+                    'statusverifikasi',
+                    $request->statusverifikasi
+                );
             }
+
+            if ($request->filled('statusdokumen')) {
+                $query->where(
+                    'statusdokumen',
+                    $request->statusdokumen
+                );
+            }
+
+            if ($request->filled('idjenisdokumen')) {
+                $query->where(
+                    'idjenisdokumen',
+                    $request->idjenisdokumen
+                );
+            }
+
+            $this->filterTanggal($query, $request, 'tanggalterbit');
+
+            $dokumen = $query
+                ->orderByDesc('iddokumen')
+                ->get();
+
+            $data = $dokumen->map(function ($item) {
+                return [
+                    'namasekolah' => $item->sekolah->namasekolah ?? '-',
+                    'npsn' => $item->sekolah->npsn ?? '-',
+                    'namadokumen' => $item->jenisDokumen->namadokumen ?? '-',
+                    'nomordokumen' => $item->nomordokumen ?? '-',
+                    'tanggalterbit' => $item->tanggalterbit
+                        ? Carbon::parse($item->tanggalterbit)->format('d-m-Y')
+                        : '-',
+                    'tanggalberakhir' => $item->tanggalberakhir
+                        ? Carbon::parse($item->tanggalberakhir)->format('d-m-Y')
+                        : '-',
+                    'statusverifikasi' => $item->statusverifikasi ?? '-',
+                    'statusdokumen' => $item->statusdokumen ?? '-',
+                ];
+            });
+
+            $kolom = [
+                'namasekolah' => 'Nama Sekolah',
+                'npsn' => 'NPSN',
+                'namadokumen' => 'Jenis Dokumen',
+                'nomordokumen' => 'Nomor Dokumen',
+                'tanggalterbit' => 'Tanggal Terbit',
+                'tanggalberakhir' => 'Tanggal Berakhir',
+                'statusverifikasi' => 'Status Verifikasi',
+                'statusdokumen' => 'Status Dokumen',
+            ];
+
+            $ringkasan = [
+                'total_dokumen' => $dokumen->count(),
+                'terverifikasi' => $dokumen
+                    ->where('statusverifikasi', 'terverifikasi')
+                    ->count(),
+                'menunggu_verifikasi' => $dokumen
+                    ->where('statusverifikasi', '!=', 'terverifikasi')
+                    ->count(),
+            ];
         }
 
-        $dokumen = $query
-            ->latest('tanggalberakhir')
-            ->paginate(20)
-            ->withQueryString();
+        /*
+        |--------------------------------------------------------------------------
+        | LAPORAN MONITORING MASA BERLAKU
+        |--------------------------------------------------------------------------
+        */ elseif ($jenis === 'masaberlaku') {
+            $query = $this->queryDokumen()
+                ->where('statusverifikasi', 'terverifikasi')
+                ->where('statusdokumen', 'aktif');
 
-        return view('laporan.masa-berlaku', compact('dokumen'));
+            $this->filterTanggal($query, $request, 'tanggalberakhir');
+
+            $semuaDokumen = $query
+                ->orderBy('tanggalberakhir')
+                ->get();
+
+            $hasil = $semuaDokumen->map(function ($item) {
+                $masa = $this->statusMasaBerlaku($item);
+
+                return [
+                    'namasekolah' => $item->sekolah->namasekolah ?? '-',
+                    'npsn' => $item->sekolah->npsn ?? '-',
+                    'namadokumen' => $item->jenisDokumen->namadokumen ?? '-',
+                    'nomordokumen' => $item->nomordokumen ?? '-',
+                    'tanggalberakhir' => $item->tanggalberakhir
+                        ? Carbon::parse($item->tanggalberakhir)->format('d-m-Y')
+                        : '-',
+                    'statusmasa' => $masa['label'],
+                ];
+            });
+
+            if ($request->filled('statusmasa')) {
+                $hasil = $hasil->filter(function ($item) use ($request) {
+                    $status = match ($item['statusmasa']) {
+                        'Berlaku' => 'berlaku',
+                        'Segera Berakhir' => 'segera_berakhir',
+                        'Berakhir Hari Ini' => 'berakhir_hari_ini',
+                        'Kedaluwarsa' => 'kedaluwarsa',
+                        default => '',
+                    };
+
+                    return $status === $request->statusmasa;
+                })->values();
+            }
+
+            $data = $hasil;
+
+            $kolom = [
+                'namasekolah' => 'Nama Sekolah',
+                'npsn' => 'NPSN',
+                'namadokumen' => 'Jenis Dokumen',
+                'nomordokumen' => 'Nomor Dokumen',
+                'tanggalberakhir' => 'Tanggal Berakhir',
+                'statusmasa' => 'Status Masa Berlaku',
+            ];
+
+            $ringkasan = [
+                'total_dokumen' => $hasil->count(),
+                'berlaku' => $hasil->where('statusmasa', 'Berlaku')->count(),
+                'segera_berakhir' => $hasil->where('statusmasa', 'Segera Berakhir')->count(),
+                'berakhir_hari_ini' => $hasil->where('statusmasa', 'Berakhir Hari Ini')->count(),
+                'kedaluwarsa' => $hasil->where('statusmasa', 'Kedaluwarsa')->count(),
+            ];
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | LAPORAN DATA PELAYANAN
+        |--------------------------------------------------------------------------
+        */ elseif ($jenis === 'pelayanan') {
+            $query = ModelPermintaanPelayanan::with([
+                'sekolah',
+                'pemohon',
+            ]);
+
+            if ($user->role === 'petugas') {
+                $query->whereHas('pelayananPetugas', function ($q) use ($user) {
+                    $q->where('iduser', $user->iduser);
+                });
+            }
+
+            if ($user->role === 'kepala_sekolah') {
+                $query->where('iduserpemohon', $user->iduser);
+            }
+
+            if ($request->filled('statuspermintaan')) {
+                $query->where(
+                    'statuspermintaan',
+                    $request->statuspermintaan
+                );
+            }
+
+            if ($request->filled('jenispelayanan')) {
+                $query->where(
+                    'jenispelayanan',
+                    $request->jenispelayanan
+                );
+            }
+
+            $this->filterTanggal($query, $request, 'dibuatpada');
+
+            $pelayanan = $query
+                ->orderByDesc('idpermintaan')
+                ->get();
+
+            $data = $pelayanan->map(function ($item) {
+                return [
+                    'namasekolah' => $item->sekolah->namasekolah ?? '-',
+                    'npsn' => $item->sekolah->npsn ?? '-',
+                    'jenispelayanan' => $item->jenispelayanan ?? '-',
+                    'pemohon' => $item->pemohon->nama ?? '-',
+                    'statuspermintaan' => $item->statuspermintaan ?? '-',
+                    'tanggal' => $item->dibuatpada
+                        ? Carbon::parse($item->dibuatpada)->format('d-m-Y')
+                        : '-',
+                ];
+            });
+
+            $kolom = [
+                'namasekolah' => 'Nama Sekolah',
+                'npsn' => 'NPSN',
+                'jenispelayanan' => 'Jenis Pelayanan',
+                'pemohon' => 'Pemohon',
+                'statuspermintaan' => 'Status Permintaan',
+                'tanggal' => 'Tanggal Permintaan',
+            ];
+
+            $ringkasan = [
+                'total_pelayanan' => $pelayanan->count(),
+            ];
+        } else {
+            abort(404, 'Jenis laporan tidak ditemukan.');
+        }
+
+        $dataLaporan = $this->pagination($data, $request);
+
+        // Tampilan dibedakan berdasarkan role pengguna.
+        return view(
+            $this->viewLaporan($user, 'index'),
+            compact(
+                'dataLaporan',
+                'kolom',
+                'ringkasan'
+            )
+        );
     }
 
     /**
-     * Laporan permintaan pelayanan.
+     * Cetak laporan berdasarkan role pengguna.
      */
-    public function pelayanan(Request $request)
+    public function cetak(Request $request)
     {
         $user = $this->user();
 
-        abort_unless(
-            in_array($user->role, [
-                'admin',
-                'petugas',
-                'kepala_sekolah',
-            ]),
-            403
-        );
+        $jenis = $request->query('jenis', 'sekolah');
 
-        $query = ModelPermintaanPelayanan::with([
-            'sekolah',
-            'pemohon',
+        $tanggalmulai = $request->query('tanggalmulai');
+        $tanggalakhir = $request->query('tanggalakhir');
+
+        $request->merge([
+            'jenis' => $jenis,
+            'tanggalmulai' => $tanggalmulai,
+            'tanggalakhir' => $tanggalakhir,
         ]);
 
-        if ($user->role === 'petugas') {
-            $query->whereHas('pelayananPetugas', function ($q) use ($user) {
-                $q->where('iduser', $user->iduser);
-            });
-        }
+        $request->validate([
+            'jenis' => 'required|in:sekolah,dokumen,masaberlaku,pelayanan',
+            'tanggalmulai' => 'nullable|date',
+            'tanggalakhir' => 'nullable|date|after_or_equal:tanggalmulai',
+        ]);
 
-        if ($user->role === 'kepala_sekolah') {
-            $query->where('iduserpemohon', $user->iduser);
-        }
+        // Ambil data laporan menggunakan filter dan hak akses yang sama.
+        $data = $this->index($request);
 
-        if ($request->filled('statuspermintaan')) {
-            $query->where(
-                'statuspermintaan',
-                $request->statuspermintaan
-            );
-        }
+        $viewData = $data->getData();
 
-        if ($request->filled('jenispelayanan')) {
-            $query->where(
-                'jenispelayanan',
-                $request->jenispelayanan
-            );
-        }
-
-        if ($request->filled('tanggalmulai')) {
-            $query->whereDate(
-                'dibuatpada',
-                '>=',
-                $request->tanggalmulai
-            );
-        }
-
-        if ($request->filled('tanggalakhir')) {
-            $query->whereDate(
-                'dibuatpada',
-                '<=',
-                $request->tanggalakhir
-            );
-        }
-
-        $pelayanan = $query
-            ->latest('idpermintaan')
-            ->paginate(20)
-            ->withQueryString();
-
-        return view('laporan.pelayanan', compact('pelayanan'));
-    }
-
-    /**
-     * Ringkasan laporan.
-     */
-    public function ringkasan()
-    {
-        $user = $this->user();
-
-        abort_unless(
-            in_array($user->role, [
-                'admin',
-                'petugas',
-                'kepala_sekolah',
-            ]),
-            403
+        // Tampilan cetak juga dibedakan berdasarkan role.
+        return view(
+            $this->viewLaporan($user, 'cetak'),
+            (array) $viewData
         );
-
-        $totalSekolah = $this->querySekolah()->count();
-
-        $totalDokumen = $this->queryDokumen()->count();
-
-        $totalDokumenAktif = (clone $this->queryDokumen())
-            ->where('statusdokumen', 'aktif')
-            ->where('statusverifikasi', 'terverifikasi')
-            ->count();
-
-        $totalPermintaan = ModelPermintaanPelayanan::query();
-
-        if ($user->role === 'petugas') {
-            $totalPermintaan->whereHas('pelayananPetugas', function ($q) use ($user) {
-                $q->where('iduser', $user->iduser);
-            });
-        }
-
-        if ($user->role === 'kepala_sekolah') {
-            $totalPermintaan->where('iduserpemohon', $user->iduser);
-        }
-
-        $jumlahPermintaan = $totalPermintaan->count();
-
-        return view('laporan.ringkasan', compact(
-            'totalSekolah',
-            'totalDokumen',
-            'totalDokumenAktif',
-            'jumlahPermintaan'
-        ));
     }
 }

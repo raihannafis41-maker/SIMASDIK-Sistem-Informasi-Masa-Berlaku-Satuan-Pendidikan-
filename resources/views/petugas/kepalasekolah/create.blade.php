@@ -10,7 +10,7 @@
         <div>
             <h4 class="fw-bold mb-1">Tambah Kepala Sekolah</h4>
             <p class="text-muted mb-0">
-                Tambahkan data kepala sekolah pada satuan pendidikan terverifikasi.
+                Tambahkan data Kepala Sekolah pada satuan pendidikan terverifikasi.
             </p>
         </div>
 
@@ -36,8 +36,7 @@
     </div>
     @endif
 
-    <form action="{{ route('petugas.kepalasekolah.store') }}"
-        method="POST">
+    <form action="{{ route('petugas.kepalasekolah.store') }}" method="POST">
         @csrf
 
         {{-- DATA KEPALA SEKOLAH --}}
@@ -52,6 +51,7 @@
             <div class="card-body">
                 <div class="row g-3">
 
+                    {{-- SATUAN PENDIDIKAN --}}
                     <div class="col-md-12">
                         <label for="idsekolah" class="form-label fw-semibold">
                             Satuan Pendidikan
@@ -77,10 +77,11 @@
                         @enderror
 
                         <small class="text-muted">
-                            Hanya sekolah yang sudah terverifikasi yang dapat dipilih.
+                            Hanya sekolah milik Petugas yang sudah terverifikasi yang dapat dipilih.
                         </small>
                     </div>
 
+                    {{-- NAMA --}}
                     <div class="col-md-6">
                         <label for="nama" class="form-label fw-semibold">
                             Nama Lengkap
@@ -101,6 +102,7 @@
                         @enderror
                     </div>
 
+                    {{-- NIK --}}
                     <div class="col-md-6">
                         <label for="nik" class="form-label fw-semibold">
                             NIK
@@ -114,7 +116,9 @@
                             value="{{ old('nik') }}"
                             placeholder="Masukkan 16 digit NIK"
                             maxlength="16"
+                            minlength="16"
                             inputmode="numeric"
+                            pattern="[0-9]{16}"
                             required>
 
                         @error('nik')
@@ -122,6 +126,7 @@
                         @enderror
                     </div>
 
+                    {{-- NOMOR HP --}}
                     <div class="col-md-6">
                         <label for="nohp" class="form-label fw-semibold">
                             Nomor HP
@@ -135,6 +140,7 @@
                             value="{{ old('nohp') }}"
                             placeholder="Contoh: 081234567890"
                             maxlength="20"
+                            inputmode="tel"
                             required>
 
                         @error('nohp')
@@ -142,6 +148,7 @@
                         @enderror
                     </div>
 
+                    {{-- WHATSAPP --}}
                     <div class="col-md-6">
                         <label for="whatsapp" class="form-label fw-semibold">
                             Nomor WhatsApp
@@ -153,17 +160,19 @@
                             class="form-control @error('whatsapp') is-invalid @enderror"
                             value="{{ old('whatsapp') }}"
                             placeholder="Contoh: 6281234567890"
-                            maxlength="20">
+                            maxlength="20"
+                            inputmode="tel">
 
                         @error('whatsapp')
                         <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
 
                         <small class="text-muted">
-                            Gunakan nomor WhatsApp yang aktif.
+                            Wajib diisi apabila menyetujui notifikasi WhatsApp.
                         </small>
                     </div>
 
+                    {{-- EMAIL --}}
                     <div class="col-md-6">
                         <label for="email" class="form-label fw-semibold">
                             Email
@@ -182,6 +191,7 @@
                         @enderror
                     </div>
 
+                    {{-- TANGGAL MULAI --}}
                     <div class="col-md-6">
                         <label for="tanggalmulai" class="form-label fw-semibold">
                             Tanggal Mulai Menjabat
@@ -215,7 +225,7 @@
 
             <div class="card-body">
                 <label class="form-label fw-semibold">
-                    Apakah kepala sekolah menyetujui penerimaan notifikasi WhatsApp?
+                    Apakah Kepala Sekolah menyetujui penerimaan notifikasi WhatsApp?
                     <span class="text-danger">*</span>
                 </label>
 
@@ -254,81 +264,22 @@
 
                 <div class="alert alert-info mt-3 mb-0 small">
                     <i class="bi bi-info-circle me-1"></i>
-                    Notifikasi WhatsApp hanya dikirim apabila kepala sekolah memberikan persetujuan.
+                    Notifikasi WhatsApp hanya digunakan apabila Kepala Sekolah memberikan persetujuan.
                 </div>
             </div>
         </div>
 
-        {{-- AKUN LOGIN --}}
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-header bg-white py-3">
-                <h6 class="fw-bold mb-0">
-                    <i class="bi bi-shield-lock text-success me-2"></i>
-                    Akun Login Kepala Sekolah
-                </h6>
-            </div>
-
-            <div class="card-body">
-                <div class="mb-3">
-                    <label for="buatakun" class="form-label fw-semibold">
-                        Buat akun login untuk kepala sekolah?
-                    </label>
-
-                    <select name="buatakun"
-                        id="buatakun"
-                        class="form-select @error('buatakun') is-invalid @enderror">
-                        <option value="0" {{ old('buatakun', '0') == '0' ? 'selected' : '' }}>
-                            Tidak, buat akun nanti
-                        </option>
-                        <option value="1" {{ old('buatakun') == '1' ? 'selected' : '' }}>
-                            Ya, buat akun sekarang
-                        </option>
-                    </select>
-
-                    @error('buatakun')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
+        {{-- INFORMASI LOGIN --}}
+        <div class="alert alert-light border mb-4">
+            <div class="d-flex gap-2">
+                <i class="bi bi-info-circle text-primary mt-1"></i>
+                <div>
+                    <div class="fw-semibold">Informasi Login Kepala Sekolah</div>
+                    <small class="text-muted">
+                        Kepala Sekolah menggunakan NPSN satuan pendidikan sebagai identitas login.
+                        Username dan password tidak dibuat melalui formulir ini.
+                    </small>
                 </div>
-
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label for="username" class="form-label fw-semibold">
-                            Username
-                        </label>
-
-                        <input type="text"
-                            name="username"
-                            id="username"
-                            class="form-control @error('username') is-invalid @enderror"
-                            value="{{ old('username') }}"
-                            placeholder="Masukkan username"
-                            maxlength="50">
-
-                        @error('username')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="col-md-6">
-                        <label for="password" class="form-label fw-semibold">
-                            Password
-                        </label>
-
-                        <input type="password"
-                            name="password"
-                            id="password"
-                            class="form-control @error('password') is-invalid @enderror"
-                            placeholder="Masukkan password">
-
-                        @error('password')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
-
-                <small class="text-muted d-block mt-2">
-                    Isi username dan password apabila memilih membuat akun sekarang.
-                </small>
             </div>
         </div>
 

@@ -38,10 +38,10 @@
     <div class="alert alert-{{ $warnaStatus }} border-0 shadow-sm mb-4">
         <div class="d-flex align-items-center gap-3">
             <i class="bi bi-calendar-check fs-3"></i>
+
             <div>
                 <div class="fw-bold">
-                    Status Masa Berlaku:
-                    {{ $masaBerlaku['status'] }}
+                    Status Masa Berlaku: {{ $masaBerlaku['status'] }}
                 </div>
 
                 @if(!is_null($masaBerlaku['sisaHari']))
@@ -50,10 +50,8 @@
                     Dokumen akan berakhir dalam
                     {{ $masaBerlaku['sisaHari'] }} hari.
                 </small>
-                @elseif($masaBerlaku['sisaHari'] === 0)
-                <small>
-                    Dokumen berakhir hari ini.
-                </small>
+                @elseif($masaBerlaku['sisaHari'] == 0)
+                <small>Dokumen berakhir hari ini.</small>
                 @else
                 <small>
                     Dokumen telah kedaluwarsa
@@ -83,23 +81,17 @@
 
                 <div class="col-md-6">
                     <small class="text-muted d-block">Nama Sekolah</small>
-                    <div class="fw-semibold">
-                        {{ $dokumen->namasekolah }}
-                    </div>
+                    <div class="fw-semibold">{{ $dokumen->namasekolah }}</div>
                 </div>
 
                 <div class="col-md-6">
                     <small class="text-muted d-block">NPSN</small>
-                    <div class="fw-semibold">
-                        {{ $dokumen->npsn ?: '-' }}
-                    </div>
+                    <div class="fw-semibold">{{ $dokumen->npsn ?: '-' }}</div>
                 </div>
 
                 <div class="col-12">
                     <small class="text-muted d-block">Alamat Sekolah</small>
-                    <div>
-                        {{ $dokumen->alamat ?: '-' }}
-                    </div>
+                    <div>{{ $dokumen->alamat ?: '-' }}</div>
                 </div>
 
             </div>
@@ -120,16 +112,12 @@
 
                 <div class="col-md-6">
                     <small class="text-muted d-block">Jenis Dokumen</small>
-                    <div class="fw-semibold">
-                        {{ $dokumen->namadokumen }}
-                    </div>
+                    <div class="fw-semibold">{{ $dokumen->namadokumen ?: '-' }}</div>
                 </div>
 
                 <div class="col-md-6">
                     <small class="text-muted d-block">Nomor Dokumen</small>
-                    <div class="fw-semibold">
-                        {{ $dokumen->nomordokumen ?: '-' }}
-                    </div>
+                    <div class="fw-semibold">{{ $dokumen->nomordokumen ?: '-' }}</div>
                 </div>
 
                 <div class="col-md-4">
@@ -173,7 +161,7 @@
                     @endphp
 
                     <span class="badge bg-{{ $warnaVerifikasi }}">
-                        {{ ucfirst(str_replace('_', ' ', $dokumen->statusverifikasi)) }}
+                        {{ ucfirst(str_replace('_', ' ', $dokumen->statusverifikasi ?? '-')) }}
                     </span>
                 </div>
 
@@ -190,7 +178,7 @@
                     @endphp
 
                     <span class="badge bg-{{ $warnaDokumen }}">
-                        {{ ucfirst(str_replace('_', ' ', $dokumen->statusdokumen)) }}
+                        {{ ucfirst(str_replace('_', ' ', $dokumen->statusdokumen ?? '-')) }}
                     </span>
                 </div>
 
@@ -206,15 +194,13 @@
                     <small class="text-muted d-block mb-2">File Dokumen</small>
 
                     @if($dokumen->filedokumen)
-                    <div class="d-flex flex-wrap gap-2">
-                        <a href="{{ asset('storage/' . $dokumen->filedokumen) }}"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-file-earmark-pdf me-1"></i>
-                            Lihat File Dokumen
-                        </a>
-                    </div>
+                    <a href="{{ asset('storage/' . $dokumen->filedokumen) }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-file-earmark-pdf me-1"></i>
+                        Lihat File Dokumen
+                    </a>
                     @else
                     <span class="text-muted">
                         File dokumen belum tersedia.
@@ -261,7 +247,7 @@
                             -
                             @elseif($masaBerlaku['sisaHari'] > 0)
                             {{ $masaBerlaku['sisaHari'] }} Hari
-                            @elseif($masaBerlaku['sisaHari'] === 0)
+                            @elseif($masaBerlaku['sisaHari'] == 0)
                             Hari Ini
                             @else
                             {{ abs($masaBerlaku['sisaHari']) }} Hari Lewat
@@ -288,7 +274,7 @@
         </div>
     </div>
 
-    {{-- TOMBOL KEMBALI --}}
+    {{-- KEMBALI --}}
     <div class="d-flex justify-content-end mb-4">
         <a href="{{ route('petugas.masa-berlaku.index') }}"
             class="btn btn-secondary">

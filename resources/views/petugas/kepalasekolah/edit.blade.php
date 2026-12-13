@@ -1,149 +1,291 @@
- @extends('layouts.appetugas')
+@extends('layouts.appetugas')
 
- @section('title', 'Edit Kepala Sekolah')
+@section('title', 'Edit Kepala Sekolah')
 
- @section('content')
- <div class="container-fluid">
+@section('content')
+<div class="container-fluid">
 
-     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-         <div>
-             <h4 class="fw-bold mb-1">Edit Data Kepala Sekolah</h4>
-             <p class="text-muted mb-0">Perbarui informasi kepala sekolah.</p>
-         </div>
+    {{-- HEADER --}}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Edit Kepala Sekolah</h4>
+            <p class="text-muted mb-0">
+                Perbarui informasi Kepala Sekolah pada satuan pendidikan.
+            </p>
+        </div>
 
-         <a href="{{ route('petugas.kepalasekolah.show', $kepala->idkepala) }}"
-             class="btn btn-outline-secondary">
-             <i class="bi bi-arrow-left me-1"></i> Kembali
-         </a>
-     </div>
+        <a href="{{ route('petugas.kepalasekolah.show', $kepala->idkepala) }}"
+            class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>
+            Kembali
+        </a>
+    </div>
 
-     @if ($errors->any())
-     <div class="alert alert-danger">
-         <div class="fw-semibold mb-1">Periksa kembali data yang dimasukkan:</div>
-         <ul class="mb-0">
-             @foreach ($errors->all() as $error)
-             <li>{{ $error }}</li>
-             @endforeach
-         </ul>
-     </div>
-     @endif
+    {{-- NOTIFIKASI VALIDASI --}}
+    @if($errors->any())
+    <div class="alert alert-danger">
+        <div class="fw-semibold mb-2">
+            <i class="bi bi-exclamation-circle me-1"></i>
+            Periksa kembali data yang dimasukkan.
+        </div>
 
-     <div class="card border-0 shadow-sm">
-         <div class="card-header bg-white py-3">
-             <h6 class="fw-bold mb-0">Informasi Kepala Sekolah</h6>
-         </div>
+        <ul class="mb-0 ps-3">
+            @foreach($errors->all() as $error)
+            <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+    @endif
 
-         <div class="card-body">
-             <form action="{{ route('petugas.kepalasekolah.update', $kepala->idkepala) }}"
-                 method="POST">
-                 @csrf
-                 @method('PUT')
+    {{-- INFORMASI SEKOLAH --}}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-3 bg-success bg-opacity-10 text-success p-3">
+                    <i class="bi bi-building fs-3"></i>
+                </div>
 
-                 <div class="row g-3">
+                <div>
+                    <div class="text-muted small">Satuan Pendidikan</div>
+                    <h6 class="fw-bold mb-1">
+                        {{ $sekolah->firstWhere('idsekolah', $kepala->idsekolah)->namasekolah ?? '-' }}
+                    </h6>
+                    <small class="text-muted">
+                        NPSN:
+                        {{ $sekolah->firstWhere('idsekolah', $kepala->idsekolah)->npsn ?? '-' }}
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
 
-                     <div class="col-md-6">
-                         <label class="form-label fw-semibold">Nama Lengkap</label>
-                         <input type="text"
-                             name="nama"
-                             class="form-control @error('nama') is-invalid @enderror"
-                             value="{{ old('nama', $kepala->nama) }}"
-                             maxlength="150"
-                             required>
-                         @error('nama')
-                         <div class="invalid-feedback">{{ $message }}</div>
-                         @enderror
-                     </div>
+    {{-- FORM EDIT --}}
+    <form action="{{ route('petugas.kepalasekolah.update', $kepala->idkepala) }}"
+        method="POST">
 
-                     <div class="col-md-6">
-                         <label class="form-label fw-semibold">NIK</label>
-                         <input type="text"
-                             name="nik"
-                             class="form-control @error('nik') is-invalid @enderror"
-                             value="{{ old('nik', $kepala->nik) }}"
-                             maxlength="16"
-                             inputmode="numeric">
-                         @error('nik')
-                         <div class="invalid-feedback">{{ $message }}</div>
-                         @enderror
-                         <small class="text-muted">Opsional, isi 16 digit jika tersedia.</small>
-                     </div>
+        @csrf
+        @method('PUT')
 
-                     <div class="col-md-6">
-                         <label class="form-label fw-semibold">Nomor HP</label>
-                         <input type="text"
-                             name="nohp"
-                             class="form-control @error('nohp') is-invalid @enderror"
-                             value="{{ old('nohp', $kepala->nohp) }}"
-                             maxlength="20">
-                         @error('nohp')
-                         <div class="invalid-feedback">{{ $message }}</div>
-                         @enderror
-                     </div>
+        <div class="row g-4">
 
-                     <div class="col-md-6">
-                         <label class="form-label fw-semibold">Nomor WhatsApp</label>
-                         <input type="text"
-                             name="whatsapp"
-                             class="form-control @error('whatsapp') is-invalid @enderror"
-                             value="{{ old('whatsapp', $kepala->whatsapp) }}"
-                             maxlength="20">
-                         @error('whatsapp')
-                         <div class="invalid-feedback">{{ $message }}</div>
-                         @enderror
-                         <small class="text-muted">Wajib diisi jika menyetujui notifikasi WhatsApp.</small>
-                     </div>
+            {{-- DATA PRIBADI --}}
+            <div class="col-lg-7">
+                <div class="card border-0 shadow-sm h-100">
 
-                     <div class="col-md-6">
-                         <label class="form-label fw-semibold">Email</label>
-                         <input type="email"
-                             name="email"
-                             class="form-control @error('email') is-invalid @enderror"
-                             value="{{ old('email', $kepala->email) }}"
-                             maxlength="150">
-                         @error('email')
-                         <div class="invalid-feedback">{{ $message }}</div>
-                         @enderror
-                     </div>
+                    <div class="card-header bg-white py-3">
+                        <h6 class="fw-bold mb-0">
+                            <i class="bi bi-person-vcard text-success me-2"></i>
+                            Informasi Pribadi
+                        </h6>
+                    </div>
 
-                     <div class="col-md-6">
-                         <label class="form-label fw-semibold">Persetujuan Notifikasi WhatsApp</label>
+                    <div class="card-body">
 
-                         <select name="persetujuanwhatsapp"
-                             class="form-select @error('persetujuanwhatsapp') is-invalid @enderror"
-                             required>
-                             <option value="1"
-                                 {{ old('persetujuanwhatsapp', (string) $kepala->persetujuanwhatsapp) == '1' ? 'selected' : '' }}>
-                                 Menyetujui
-                             </option>
-                             <option value="0"
-                                 {{ old('persetujuanwhatsapp', (string) $kepala->persetujuanwhatsapp) == '0' ? 'selected' : '' }}>
-                                 Tidak Menyetujui
-                             </option>
-                         </select>
+                        <div class="mb-3">
+                            <label for="nama" class="form-label fw-semibold">
+                                Nama Lengkap <span class="text-danger">*</span>
+                            </label>
 
-                         @error('persetujuanwhatsapp')
-                         <div class="invalid-feedback">{{ $message }}</div>
-                         @enderror
-                     </div>
+                            <input type="text"
+                                name="nama"
+                                id="nama"
+                                class="form-control @error('nama') is-invalid @enderror"
+                                value="{{ old('nama', $kepala->nama) }}"
+                                maxlength="150"
+                                required>
 
-                 </div>
+                            @error('nama')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
 
-                 <hr class="my-4">
+                        <div class="mb-3">
+                            <label for="nik" class="form-label fw-semibold">
+                                NIK <span class="text-danger">*</span>
+                            </label>
 
-                 <div class="d-flex justify-content-end gap-2">
-                     <a href="{{ route('petugas.kepalasekolah.show', $kepala->idkepala) }}"
-                         class="btn btn-light border">
-                         Batal
-                     </a>
+                            <input type="text"
+                                name="nik"
+                                id="nik"
+                                class="form-control @error('nik') is-invalid @enderror"
+                                value="{{ old('nik', $kepala->nik) }}"
+                                minlength="16"
+                                maxlength="16"
+                                inputmode="numeric"
+                                pattern="[0-9]{16}"
+                                required>
 
-                     <button type="submit" class="btn btn-success">
-                         <i class="bi bi-save me-1"></i> Simpan Perubahan
-                     </button>
-                 </div>
+                            <small class="text-muted">
+                                NIK harus terdiri dari 16 digit angka.
+                            </small>
 
-             </form>
-         </div>
-     </div>
+                            @error('nik')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
 
- </div>
- @endsection
+                        <div class="mb-3">
+                            <label for="nohp" class="form-label fw-semibold">
+                                Nomor HP <span class="text-danger">*</span>
+                            </label>
+
+                            <input type="text"
+                                name="nohp"
+                                id="nohp"
+                                class="form-control @error('nohp') is-invalid @enderror"
+                                value="{{ old('nohp', $kepala->nohp) }}"
+                                maxlength="20"
+                                inputmode="tel"
+                                required>
+
+                            @error('nohp')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="whatsapp" class="form-label fw-semibold">
+                                Nomor WhatsApp
+                            </label>
+
+                            <input type="text"
+                                name="whatsapp"
+                                id="whatsapp"
+                                class="form-control @error('whatsapp') is-invalid @enderror"
+                                value="{{ old('whatsapp', $kepala->whatsapp) }}"
+                                maxlength="20"
+                                inputmode="tel"
+                                placeholder="Contoh: 628123456789">
+
+                            <small class="text-muted">
+                                Isi jika nomor WhatsApp berbeda dari nomor HP.
+                            </small>
+
+                            @error('whatsapp')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label fw-semibold">
+                                Email
+                            </label>
+
+                            <input type="email"
+                                name="email"
+                                id="email"
+                                class="form-control @error('email') is-invalid @enderror"
+                                value="{{ old('email', $kepala->email) }}"
+                                maxlength="150"
+                                placeholder="nama@email.com">
+
+                            @error('email')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            {{-- PERSETUJUAN WHATSAPP --}}
+            <div class="col-lg-5">
+                <div class="card border-0 shadow-sm h-100">
+
+                    <div class="card-header bg-white py-3">
+                        <h6 class="fw-bold mb-0">
+                            <i class="bi bi-whatsapp text-success me-2"></i>
+                            Persetujuan Notifikasi
+                        </h6>
+                    </div>
+
+                    <div class="card-body">
+
+                        <p class="text-muted small">
+                            Tentukan apakah Kepala Sekolah menyetujui penerimaan
+                            pengingat masa berlaku dokumen melalui WhatsApp.
+                        </p>
+
+                        <label class="form-label fw-semibold">
+                            Persetujuan WhatsApp
+                            <span class="text-danger">*</span>
+                        </label>
+
+                        <div class="border rounded-3 p-3 mb-3">
+                            <div class="form-check mb-2">
+                                <input type="radio"
+                                    name="persetujuanwhatsapp"
+                                    id="setuju"
+                                    class="form-check-input"
+                                    value="1"
+                                    {{ old('persetujuanwhatsapp', $kepala->persetujuanwhatsapp) == '1' ? 'checked' : '' }}
+                                    required>
+
+                                <label class="form-check-label" for="setuju">
+                                    <span class="fw-semibold text-success">
+                                        Setuju
+                                    </span>
+                                    <div class="small text-muted">
+                                        Bersedia menerima pengingat melalui WhatsApp.
+                                    </div>
+                                </label>
+                            </div>
+
+                            <hr>
+
+                            <div class="form-check">
+                                <input type="radio"
+                                    name="persetujuanwhatsapp"
+                                    id="tidaksetuju"
+                                    class="form-check-input"
+                                    value="0"
+                                    {{ old('persetujuanwhatsapp', $kepala->persetujuanwhatsapp) == '0' ? 'checked' : '' }}
+                                    required>
+
+                                <label class="form-check-label" for="tidaksetuju">
+                                    <span class="fw-semibold">
+                                        Tidak Setuju
+                                    </span>
+                                    <div class="small text-muted">
+                                        Tidak bersedia menerima pengingat melalui WhatsApp.
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        @error('persetujuanwhatsapp')
+                        <div class="text-danger small mb-3">{{ $message }}</div>
+                        @enderror
+
+                        <div class="alert alert-info small mb-0">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Jika menyetujui notifikasi, nomor WhatsApp wajib diisi.
+                            Perubahan nomor atau persetujuan dapat menyebabkan
+                            verifikasi WhatsApp perlu dilakukan kembali.
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        {{-- TOMBOL --}}
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 mb-4">
+
+            <a href="{{ route('petugas.kepalasekolah.show', $kepala->idkepala) }}"
+                class="btn btn-outline-secondary">
+                Batal
+            </a>
+
+            <button type="submit" class="btn btn-success">
+                <i class="bi bi-save me-1"></i>
+                Simpan Perubahan
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+@endsection

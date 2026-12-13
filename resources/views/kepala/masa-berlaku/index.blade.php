@@ -104,7 +104,8 @@
 
                     <div class="col-md-5">
                         <label class="form-label fw-semibold">Cari Dokumen</label>
-                        <input type="text"
+                        <input
+                            type="text"
                             name="cari"
                             class="form-control"
                             value="{{ $cari ?? request('cari') }}"
@@ -127,7 +128,7 @@
                             'belum_ada_dokumen' => 'Belum Ada Dokumen',
                             ] as $value => $label)
                             <option value="{{ $value }}"
-                                {{ request('status') == $value ? 'selected' : '' }}>
+                                {{ ($filter ?? request('status')) == $value ? 'selected' : '' }}>
                                 {{ $label }}
                             </option>
                             @endforeach
@@ -139,7 +140,8 @@
                             <i class="bi bi-search me-1"></i> Cari
                         </button>
 
-                        <a href="{{ route('kepala.masa-berlaku.index') }}"
+                        <a
+                            href="{{ route('kepala.masa-berlaku.index') }}"
                             class="btn btn-outline-secondary"
                             title="Reset pencarian">
                             <i class="bi bi-arrow-counterclockwise"></i>
@@ -153,6 +155,7 @@
 
     {{-- TABEL DOKUMEN --}}
     <div class="card border-0 shadow-sm">
+
         <div class="card-header bg-white py-3">
             <h5 class="fw-bold mb-0">
                 <i class="bi bi-calendar-check me-2 text-primary"></i>
@@ -162,7 +165,9 @@
 
         <div class="card-body p-0">
             <div class="table-responsive">
+
                 <table class="table table-hover align-middle mb-0">
+
                     <thead class="table-light">
                         <tr>
                             <th class="px-3">No.</th>
@@ -178,12 +183,19 @@
 
                     <tbody>
                         @forelse ($dokumen as $index => $item)
+
                         @php
-                        $status = $item->statusmasaberlaku
-                        ?? $item->statusmasa
+                        // Kode status untuk menentukan warna badge.
+                        $kodeStatus = $item->kodestatus
+                        ?? $item->kodemasa
                         ?? null;
 
-                        $warna = match ($status) {
+                        // Nama status untuk ditampilkan.
+                        $labelStatus = $item->statusmasaberlaku
+                        ?? $item->statusmasa
+                        ?? 'Tidak diketahui';
+
+                        $warna = match ($kodeStatus) {
                         'berlaku' => 'success',
                         'segera_berakhir' => 'warning',
                         'berakhir_hari_ini' => 'danger',
@@ -195,9 +207,9 @@
                         default => 'secondary',
                         };
 
-                        $namaJenis = $item->namajenisdokumen
-                        ?? $item->jenis
-                        ?? '-';
+                        // Nama jenis dokumen dari Controller.
+                        $namaJenis = $item->namajenis
+                        ?? 'Jenis Dokumen Tidak Diketahui';
 
                         $nomor = method_exists($dokumen, 'firstItem')
                         ? (($dokumen->firstItem() ?? 0) + $index)
@@ -205,13 +217,18 @@
                         @endphp
 
                         <tr>
+
                             <td class="px-3">{{ $nomor }}</td>
 
                             <td>
-                                <span class="fw-semibold">{{ $namaJenis }}</span>
+                                <span class="fw-semibold">
+                                    {{ $namaJenis }}
+                                </span>
                             </td>
 
-                            <td>{{ $item->nomordokumen ?? '-' }}</td>
+                            <td>
+                                {{ $item->nomordokumen ?? '-' }}
+                            </td>
 
                             <td>
                                 {{ $item->tanggalterbit
@@ -226,10 +243,14 @@
                             </td>
 
                             <td>
-                                @if (isset($item->sisahari) && $item->sisahari !== null)
+                                @if ($item->sisahari !== null)
                                 @if ($item->sisahari < 0)
                                     <span class="text-danger fw-semibold">
                                     Terlambat {{ abs($item->sisahari) }} hari
+                                    </span>
+                                    @elseif ($item->sisahari === 0)
+                                    <span class="text-danger fw-semibold">
+                                        Hari ini
                                     </span>
                                     @else
                                     <span class="fw-semibold">
@@ -243,42 +264,56 @@
 
                             <td>
                                 <span class="badge bg-{{ $warna }}">
-                                    {{ ucwords(str_replace('_', ' ', $status ?? 'Tidak diketahui')) }}
+                                    {{ $labelStatus }}
                                 </span>
                             </td>
 
                             <td class="text-center">
                                 @if (!empty($item->iddokumen))
-                                <a href="{{ route('kepala.masa-berlaku.show', $item->iddokumen) }}"
+                                <a
+                                    href="{{ route('kepala.masa-berlaku.show', $item->iddokumen) }}"
                                     class="btn btn-sm btn-outline-primary">
-                                    <i class="bi bi-eye me-1"></i> Detail
+                                    <i class="bi bi-eye me-1"></i>
+                                    Detail
                                 </a>
                                 @else
-                                <span class="text-muted small">Belum tersedia</span>
+                                <span class="text-muted small">
+                                    Belum tersedia
+                                </span>
                                 @endif
                             </td>
+
                         </tr>
+
                         @empty
+
                         <tr>
                             <td colspan="8" class="text-center py-5">
                                 <i class="bi bi-folder2-open fs-1 text-muted"></i>
+
                                 <p class="fw-semibold mt-2 mb-1">
                                     Belum ada data masa berlaku
                                 </p>
+
                                 <small class="text-muted">
                                     Data dokumen sekolah akan ditampilkan di sini.
                                 </small>
                             </td>
                         </tr>
+
                         @endforelse
                     </tbody>
+
                 </table>
+
             </div>
         </div>
 
+        {{-- PAGINATION --}}
         @if ($dokumen instanceof \Illuminate\Pagination\AbstractPaginator)
         <div class="card-footer bg-white">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+
                 <small class="text-muted">
                     Menampilkan {{ $dokumen->firstItem() ?? 0 }}
                     sampai {{ $dokumen->lastItem() ?? 0 }}
@@ -286,9 +321,11 @@
                 </small>
 
                 {{ $dokumen->withQueryString()->links() }}
+
             </div>
         </div>
         @endif
+
     </div>
 
 </div>

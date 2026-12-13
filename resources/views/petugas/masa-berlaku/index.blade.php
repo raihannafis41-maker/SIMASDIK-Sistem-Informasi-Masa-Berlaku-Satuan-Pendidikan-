@@ -14,89 +14,42 @@
     </div>
 
     {{-- NOTIFIKASI --}}
-    @if(session('success'))
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        {{ session('success') }}
+    @foreach (['success', 'error', 'warning'] as $tipe)
+    @if(session($tipe))
+    <div class="alert alert-{{ $tipe === 'error' ? 'danger' : $tipe }} alert-dismissible fade show">
+        {{ session($tipe) }}
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
     @endif
-
-    @if(session('error'))
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        {{ session('error') }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    @endif
-
-    @if(session('warning'))
-    <div class="alert alert-warning alert-dismissible fade show" role="alert">
-        {{ session('warning') }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    @endif
+    @endforeach
 
     {{-- RINGKASAN --}}
     <div class="row g-3 mb-4">
 
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Total Dokumen</div>
-                    <h3 class="fw-bold mb-0">{{ $statistik['total'] ?? 0 }}</h3>
-                    <i class="bi bi-files text-success fs-4"></i>
-                </div>
-            </div>
-        </div>
+        @php
+        $kartu = [
+        ['Total Dokumen', 'total', 'success', 'bi-files'],
+        ['Belum Ada Dokumen', 'belum_ada_dokumen', 'danger', 'bi-file-earmark-x'],
+        ['Menunggu Verifikasi', 'menunggu_verifikasi', 'secondary', 'bi-hourglass-split'],
+        ['Berlaku', 'berlaku', 'success', 'bi-check-circle'],
+        ['Segera Berakhir', 'segera_berakhir', 'warning', 'bi-exclamation-triangle'],
+        ['Kedaluwarsa', 'kedaluwarsa', 'danger', 'bi-x-circle'],
+        ];
+        @endphp
 
+        @foreach($kartu as $k)
         <div class="col-6 col-md-4 col-xl-2">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small">Belum Ada Dokumen</div>
-                    <h3 class="fw-bold text-danger mb-0">{{ $statistik['belum_ada_dokumen'] ?? 0 }}</h3>
-                    <i class="bi bi-file-earmark-x text-danger fs-4"></i>
+                    <div class="text-muted small">{{ $k[0] }}</div>
+                    <h3 class="fw-bold text-{{ $k[2] }} mb-0">
+                        {{ $statistik[$k[1]] ?? 0 }}
+                    </h3>
+                    <i class="bi {{ $k[3] }} text-{{ $k[2] }} fs-4"></i>
                 </div>
             </div>
         </div>
-
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Menunggu Verifikasi</div>
-                    <h3 class="fw-bold text-secondary mb-0">{{ $statistik['menunggu_verifikasi'] ?? 0 }}</h3>
-                    <i class="bi bi-hourglass-split text-secondary fs-4"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Berlaku</div>
-                    <h3 class="fw-bold text-success mb-0">{{ $statistik['berlaku'] ?? 0 }}</h3>
-                    <i class="bi bi-check-circle text-success fs-4"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Segera Berakhir</div>
-                    <h3 class="fw-bold text-warning mb-0">{{ $statistik['segera_berakhir'] ?? 0 }}</h3>
-                    <i class="bi bi-exclamation-triangle text-warning fs-4"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Kedaluwarsa</div>
-                    <h3 class="fw-bold text-danger mb-0">{{ $statistik['kedaluwarsa'] ?? 0 }}</h3>
-                    <i class="bi bi-x-circle text-danger fs-4"></i>
-                </div>
-            </div>
-        </div>
+        @endforeach
 
     </div>
 
@@ -119,33 +72,22 @@
                     <div class="col-md-3">
                         <label class="form-label fw-semibold">Status Masa Berlaku</label>
                         <select name="status" class="form-select">
-                            <option value="semua" @selected(($filter ?? 'semua' )==='semua' )>
-                                Semua Status
+                            <option value="">Semua Status</option>
+
+                            @foreach([
+                            'belum_ada_dokumen' => 'Belum Ada Dokumen',
+                            'menunggu_verifikasi' => 'Menunggu Verifikasi',
+                            'berlaku' => 'Berlaku',
+                            'segera_berakhir' => 'Segera Berakhir',
+                            'berakhir_hari_ini' => 'Berakhir Hari Ini',
+                            'kedaluwarsa' => 'Kedaluwarsa',
+                            'digantikan' => 'Digantikan',
+                            'tidak_berlaku' => 'Tidak Berlaku',
+                            ] as $kode => $nama)
+                            <option value="{{ $kode }}" @selected(($filter ?? '' )===$kode)>
+                                {{ $nama }}
                             </option>
-                            <option value="belum_ada_dokumen" @selected(($filter ?? '' )==='belum_ada_dokumen' )>
-                                Belum Ada Dokumen
-                            </option>
-                            <option value="menunggu_verifikasi" @selected(($filter ?? '' )==='menunggu_verifikasi' )>
-                                Menunggu Verifikasi
-                            </option>
-                            <option value="berlaku" @selected(($filter ?? '' )==='berlaku' )>
-                                Berlaku
-                            </option>
-                            <option value="segera_berakhir" @selected(($filter ?? '' )==='segera_berakhir' )>
-                                Segera Berakhir
-                            </option>
-                            <option value="berakhir_hari_ini" @selected(($filter ?? '' )==='berakhir_hari_ini' )>
-                                Berakhir Hari Ini
-                            </option>
-                            <option value="kedaluwarsa" @selected(($filter ?? '' )==='kedaluwarsa' )>
-                                Kedaluwarsa
-                            </option>
-                            <option value="digantikan" @selected(($filter ?? '' )==='digantikan' )>
-                                Digantikan
-                            </option>
-                            <option value="tidak_berlaku" @selected(($filter ?? '' )==='tidak_berlaku' )>
-                                Tidak Berlaku
-                            </option>
+                            @endforeach
                         </select>
                     </div>
 
@@ -197,13 +139,14 @@
                     <tbody>
                         @forelse($dokumen as $item)
                         <tr>
-
                             <td class="ps-3">
                                 {{ $dokumen->firstItem() + $loop->index }}
                             </td>
 
                             <td>
-                                <div class="fw-semibold">{{ $item->namasekolah }}</div>
+                                <div class="fw-semibold">
+                                    {{ $item->namasekolah }}
+                                </div>
                                 <small class="text-muted">
                                     NPSN: {{ $item->npsn ?: '-' }}
                                 </small>
@@ -221,77 +164,64 @@
                                 @endif
                             </td>
 
+                            {{-- SISA HARI --}}
                             <td>
-                                @if($item->sisahari === null)
+                                @if(is_null($item->sisahari))
                                 -
                                 @elseif($item->sisahari < 0)
                                     <span class="text-danger fw-semibold">
                                     Lewat {{ abs($item->sisahari) }} hari
                                     </span>
-                                    @elseif($item->sisahari === 0)
-                                    <span class="text-danger fw-semibold">Hari ini</span>
+                                    @elseif($item->sisahari == 0)
+                                    <span class="text-danger fw-semibold">
+                                        Hari ini
+                                    </span>
                                     @else
-                                    {{ $item->sisahari }} hari
+                                    <span class="fw-semibold">
+                                        {{ $item->sisahari }} hari
+                                    </span>
                                     @endif
                             </td>
 
+                            {{-- STATUS --}}
                             <td>
-                                @switch($item->kodemasa)
+                                @php
+                                $statusTampilan = [
+                                'belum_ada_dokumen' => ['Belum Ada Dokumen', 'danger'],
+                                'berlaku' => ['Berlaku', 'success'],
+                                'segera_berakhir' => ['Segera Berakhir', 'warning'],
+                                'berakhir_hari_ini' => ['Berakhir Hari Ini', 'danger'],
+                                'kedaluwarsa' => ['Kedaluwarsa', 'danger'],
+                                'menunggu_verifikasi' => ['Menunggu Verifikasi', 'secondary'],
+                                'digantikan' => ['Digantikan', 'info'],
+                                'tidak_berlaku' => ['Tidak Berlaku', 'dark'],
+                                ];
 
-                                @case('belum_ada_dokumen')
-                                <span class="badge bg-danger">Belum Ada Dokumen</span>
-                                @break
+                                $status = $statusTampilan[$item->kodemasa] ?? [
+                                $item->statusmasa ?? 'Tidak Diketahui',
+                                'secondary'
+                                ];
+                                @endphp
 
-                                @case('berlaku')
-                                <span class="badge bg-success">Berlaku</span>
-                                @break
-
-                                @case('segera_berakhir')
-                                <span class="badge bg-warning text-dark">Segera Berakhir</span>
-                                @break
-
-                                @case('berakhir_hari_ini')
-                                <span class="badge bg-danger">Berakhir Hari Ini</span>
-                                @break
-
-                                @case('kedaluwarsa')
-                                <span class="badge bg-danger">Kedaluwarsa</span>
-                                @break
-
-                                @case('menunggu_verifikasi')
-                                <span class="badge bg-secondary">Menunggu Verifikasi</span>
-                                @break
-
-                                @case('digantikan')
-                                <span class="badge bg-info text-dark">Digantikan</span>
-                                @break
-
-                                @case('tidak_berlaku')
-                                <span class="badge bg-dark">Tidak Berlaku</span>
-                                @break
-
-                                @default
-                                <span class="badge bg-secondary">
-                                    {{ $item->statusmasa }}
+                                <span class="badge bg-{{ $status[1] }} {{ $status[1] === 'warning' || $status[1] === 'info' ? 'text-dark' : '' }}">
+                                    {{ $status[0] }}
                                 </span>
-                                @endswitch
                             </td>
 
+                            {{-- AKSI --}}
                             <td class="text-center">
                                 <div class="d-flex justify-content-center gap-2 flex-wrap">
 
                                     @if($item->iddokumen)
+
                                     <a href="{{ route('petugas.masa-berlaku.show', $item->iddokumen) }}"
                                         class="btn btn-sm btn-outline-success">
                                         <i class="bi bi-eye me-1"></i>
                                         Detail
                                     </a>
 
-                                    @if(in_array($item->kodemasa, [
-                                    'segera_berakhir',
-                                    'berakhir_hari_ini',
-                                    'kedaluwarsa'
-                                    ]))
+                                    @if($item->bolehkirimwa ?? false)
+
                                     <form
                                         action="{{ route('petugas.notifikasi.masa-berlaku.kirim', $item->iddokumen) }}"
                                         method="POST"
@@ -303,15 +233,37 @@
                                             Kirim WA
                                         </button>
                                     </form>
+
+                                    @elseif($item->sudahdiperpanjang ?? false)
+
+                                    <span class="badge bg-info text-dark align-self-center">
+                                        Sudah Diperpanjang
+                                    </span>
+
+                                    @elseif($item->sudahterkirimharini ?? false)
+
+                                    <span class="badge bg-success align-self-center">
+                                        Sudah Dikirim Hari Ini
+                                    </span>
+
+                                    @elseif($item->sedangdikirim ?? false)
+
+                                    <span class="badge bg-secondary align-self-center">
+                                        Sedang Diproses
+                                    </span>
+
                                     @endif
+
                                     @else
-                                    <span class="text-muted small">Belum tersedia</span>
+                                    <span class="text-muted small">
+                                        Belum tersedia
+                                    </span>
                                     @endif
 
                                 </div>
                             </td>
-
                         </tr>
+
                         @empty
                         <tr>
                             <td colspan="8" class="text-center py-5">
@@ -326,7 +278,6 @@
                         </tr>
                         @endforelse
                     </tbody>
-
                 </table>
 
             </div>

@@ -387,7 +387,21 @@ Route::middleware(['auth', 'role:petugas'])
         Route::get('/dokumen/{iddokumen}/download', [ControllerDokumenSekolah::class, 'download'])
             ->whereNumber('iddokumen')
             ->name('dokumen.download');
+        // Verifikasi dokumen oleh Petugas
+        Route::get('/verifikasi-dokumen', [ControllerVerifikasiDokumen::class, 'index'])
+            ->name('dokumen.verifikasi.index');
 
+        Route::get('/verifikasi-dokumen/{iddokumen}/download', [ControllerVerifikasiDokumen::class, 'download'])
+            ->whereNumber('iddokumen')
+            ->name('dokumen.verifikasi.download');
+
+        Route::get('/verifikasi-dokumen/{iddokumen}', [ControllerVerifikasiDokumen::class, 'show'])
+            ->whereNumber('iddokumen')
+            ->name('dokumen.verifikasi.show');
+
+        Route::put('/verifikasi-dokumen/{iddokumen}', [ControllerVerifikasiDokumen::class, 'update'])
+            ->whereNumber('iddokumen')
+            ->name('dokumen.verifikasi.update');
         // Verifikasi pendataan sekolah
         Route::post('/sekolah/{id}/verifikasi-pendataan', [ControllerSekolah::class, 'verifikasiPendataan'])
             ->whereNumber('id')
@@ -470,9 +484,12 @@ Route::middleware(['auth', 'role:petugas'])
             ->whereNumber('idpengajuan')
             ->name('pengajuan.show');
 
-        // Laporan
+        // LAPORAN PETUGAS
         Route::get('/laporan', [ControllerLaporan::class, 'index'])
             ->name('laporan.index');
+
+        Route::get('/laporan/cetak', [ControllerLaporan::class, 'cetak'])
+            ->name('laporan.cetak');
     });
 
 

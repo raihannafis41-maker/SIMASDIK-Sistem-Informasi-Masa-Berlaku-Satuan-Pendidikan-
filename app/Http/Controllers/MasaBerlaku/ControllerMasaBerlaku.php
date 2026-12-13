@@ -22,8 +22,8 @@ class ControllerMasaBerlaku extends Controller
                 in_array($user->role, [
                     'admin',
                     'petugas',
-                    'kepala_sekolah'
-                ]),
+                    'kepala_sekolah',
+                ], true),
             403,
             'Anda tidak memiliki akses ke halaman masa berlaku.'
         );
@@ -47,7 +47,7 @@ class ControllerMasaBerlaku extends Controller
     }
 
     /**
-     * Mengambil ID sekolah milik Kepala Sekolah yang login.
+     * Mengambil ID sekolah milik Kepala Sekolah.
      */
     private function sekolahKepala($user): int
     {
@@ -66,7 +66,10 @@ class ControllerMasaBerlaku extends Controller
     }
 
     /**
-     * Query sekolah beserta dokumennya.
+     * Query sekolah beserta seluruh dokumennya.
+     *
+     * Dokumen lama dan dokumen perpanjangan tetap ditampilkan
+     * sebagai baris terpisah.
      */
     private function queryDokumen()
     {
@@ -92,31 +95,38 @@ class ControllerMasaBerlaku extends Controller
                 'sekolah.alamat',
                 'sekolah.dibuatoleh',
                 'dokumensekolah.*',
-                'jenisdokumen.namadokumen'
+                'jenisdokumen.namadokumen as namadokumen'
             );
 
         // Petugas hanya melihat sekolah dalam cakupannya.
         if ($user->role === 'petugas') {
-            $query->where('sekolah.dibuatoleh', $user->iduser);
+            $query->where(
+                'sekolah.dibuatoleh',
+                $user->iduser
+            );
         }
 
         // Kepala Sekolah hanya melihat sekolahnya sendiri.
         if ($user->role === 'kepala_sekolah') {
-            $idsekolah = $this->sekolahKepala($user);
-
-            $query->where('sekolah.idsekolah', $idsekolah);
+            $query->where(
+                'sekolah.idsekolah',
+                $this->sekolahKepala($user)
+            );
         }
 
-        // Admin melihat seluruh sekolah.
         return $query;
     }
 
     /**
      * Menghitung status masa berlaku dokumen.
+     *
+     * Sisa hari hanya dihitung jika dokumen:
+     * - Sudah terverifikasi.
+     * - Berstatus aktif.
+     * - Memiliki tanggal berakhir.
      */
     private function statusMasaBerlaku($dokumen): array
     {
-        // Sekolah belum mempunyai dokumen.
         if (empty($dokumen->iddokumen)) {
             return [
                 'kode' => 'belum_ada_dokumen',
@@ -125,7 +135,16 @@ class ControllerMasaBerlaku extends Controller
             ];
         }
 
-        if ($dokumen->statusdokumen === 'digantikan') {
+        $statusDokumen = strtolower(trim(
+            (string) ($dokumen->statusdokumen ?? '')
+        ));
+
+        $statusVerifikasi = strtolower(trim(
+            (string) ($dokumen->statusverifikasi ?? '')
+        ));
+
+        // Dokumen lama yang sudah digantikan.
+        if ($statusDokumen === 'digantikan') {
             return [
                 'kode' => 'digantikan',
                 'status' => 'Digantikan',
@@ -133,7 +152,8 @@ class ControllerMasaBerlaku extends Controller
             ];
         }
 
-        if ($dokumen->statusdokumen === 'tidak_berlaku') {
+        // Dokumen yang tidak berlaku.
+        if ($statusDokumen === 'tidak_berlaku') {
             return [
                 'kode' => 'tidak_berlaku',
                 'status' => 'Tidak Berlaku',
@@ -141,7 +161,8 @@ class ControllerMasaBerlaku extends Controller
             ];
         }
 
-        if ($dokumen->statusverifikasi !== 'terverifikasi') {
+        // Dokumen belum disetujui.
+        if ($statusVerifikasi !== 'terverifikasi') {
             return [
                 'kode' => 'menunggu_verifikasi',
                 'status' => 'Menunggu Verifikasi',
@@ -149,7 +170,20 @@ class ControllerMasaBerlaku extends Controller
             ];
         }
 
-        if (empty($dokumen->tanggalberakhir)) {
+        // Dokumen terverifikasi tetapi tidak aktif.
+        if ($statusDokumen !== 'aktif') {
+            return [
+                'kode' => 'tidak_berlaku',
+                'status' => 'Tidak Berlaku',
+                'sisaHari' => null,
+            ];
+        }
+
+        // Tanggal berakhir belum tersedia.
+        if (
+            empty($dokumen->tanggalberakhir) ||
+            $dokumen->tanggalberakhir === '0000-00-00'
+        ) {
             return [
                 'kode' => 'berlaku',
                 'status' => 'Berlaku',
@@ -157,16 +191,25 @@ class ControllerMasaBerlaku extends Controller
             ];
         }
 
-        $hariIni = Carbon::today();
+        try {
+            $hariIni = Carbon::today(config('app.timezone'));
 
-        $tanggalBerakhir = Carbon::parse(
-            $dokumen->tanggalberakhir
-        )->startOfDay();
+            $tanggalBerakhir = Carbon::parse(
+                $dokumen->tanggalberakhir,
+                config('app.timezone')
+            )->startOfDay();
 
-        $sisaHari = (int) $hariIni->diffInDays(
-            $tanggalBerakhir,
-            false
-        );
+            $sisaHari = (int) $hariIni->diffInDays(
+                $tanggalBerakhir,
+                false
+            );
+        } catch (\Throwable $e) {
+            return [
+                'kode' => 'berlaku',
+                'status' => 'Berlaku',
+                'sisaHari' => null,
+            ];
+        }
 
         if ($sisaHari < 0) {
             return [
@@ -200,11 +243,36 @@ class ControllerMasaBerlaku extends Controller
     }
 
     /**
+     * Memeriksa apakah dokumen sudah memiliki pengajuan perpanjangan.
+     */
+    private function sudahDiperpanjang(int $iddokumen): bool
+    {
+        return DB::table('dokumensekolah')
+            ->where('iddokumensebelumnya', $iddokumen)
+            ->exists();
+    }
+
+    /**
+     * Memeriksa apakah WhatsApp sudah berhasil dikirim hari ini.
+     */
+    private function sudahKirimHariIni(int $iddokumen): bool
+    {
+        return DB::table('riwayatnotifikasi')
+            ->where('iddokumen', $iddokumen)
+            ->where('statuspengiriman', 'terkirim')
+            ->whereDate(
+                'waktudikirim',
+                Carbon::today(config('app.timezone'))->toDateString()
+            )
+            ->exists();
+    }
+
+    /**
      * Halaman daftar masa berlaku.
      */
     public function index(Request $request)
     {
-        $this->pengguna();
+        $user = $this->pengguna();
 
         $query = $this->queryDokumen();
 
@@ -213,10 +281,26 @@ class ControllerMasaBerlaku extends Controller
             $cari = trim($request->cari);
 
             $query->where(function ($q) use ($cari) {
-                $q->where('sekolah.namasekolah', 'like', "%{$cari}%")
-                    ->orWhere('sekolah.npsn', 'like', "%{$cari}%")
-                    ->orWhere('jenisdokumen.namadokumen', 'like', "%{$cari}%")
-                    ->orWhere('dokumensekolah.nomordokumen', 'like', "%{$cari}%");
+                $q->where(
+                    'sekolah.namasekolah',
+                    'like',
+                    "%{$cari}%"
+                )
+                    ->orWhere(
+                        'sekolah.npsn',
+                        'like',
+                        "%{$cari}%"
+                    )
+                    ->orWhere(
+                        'jenisdokumen.namadokumen',
+                        'like',
+                        "%{$cari}%"
+                    )
+                    ->orWhere(
+                        'dokumensekolah.nomordokumen',
+                        'like',
+                        "%{$cari}%"
+                    );
             });
         }
 
@@ -255,32 +339,69 @@ class ControllerMasaBerlaku extends Controller
             }
         }
 
-        // Dokumen dengan tanggal berakhir terdekat ditampilkan dahulu.
+        // Urutkan berdasarkan tanggal berakhir terdekat.
         $dataDokumen = $query
-            ->orderByRaw('dokumensekolah.tanggalberakhir IS NULL ASC')
-            ->orderBy('dokumensekolah.tanggalberakhir', 'asc')
-            ->orderBy('sekolah.namasekolah', 'asc')
+            ->orderByRaw(
+                'dokumensekolah.tanggalberakhir IS NULL ASC'
+            )
+            ->orderBy(
+                'dokumensekolah.tanggalberakhir',
+                'asc'
+            )
+            ->orderBy(
+                'sekolah.namasekolah',
+                'asc'
+            )
+            ->orderByDesc('dokumensekolah.iddokumen')
             ->paginate(10)
             ->withQueryString();
 
-        // Tambahkan informasi status pada setiap baris.
-        $dataDokumen->getCollection()->transform(function ($item) {
+        // Tambahkan status dan sisa hari ke setiap dokumen.
+        $dataDokumen->getCollection()->transform(function ($item) use ($user) {
             $masa = $this->statusMasaBerlaku($item);
 
-            // Nama properti untuk Blade Admin.
             $item->kodestatus = $masa['kode'];
             $item->statusmasaberlaku = $masa['status'];
-
-            // Nama properti untuk tampilan lama.
             $item->kodemasa = $masa['kode'];
             $item->statusmasa = $masa['status'];
 
+            // Nilai ini digunakan oleh kolom Sisa Hari di Blade.
             $item->sisahari = $masa['sisaHari'];
+
+            // Properti default untuk semua role.
+            $item->sudahdiperpanjang = false;
+            $item->sudahterkirimharini = false;
+            $item->bolehkirimwa = false;
+
+            // Pemeriksaan WhatsApp hanya untuk Petugas.
+            if (
+                $user->role === 'petugas' &&
+                !empty($item->iddokumen)
+            ) {
+                $item->sudahdiperpanjang = $this->sudahDiperpanjang(
+                    (int) $item->iddokumen
+                );
+
+                $item->sudahterkirimharini = $this->sudahKirimHariIni(
+                    (int) $item->iddokumen
+                );
+
+                $statusBolehKirim = in_array($item->kodemasa, [
+                    'segera_berakhir',
+                    'berakhir_hari_ini',
+                    'kedaluwarsa',
+                ], true);
+
+                $item->bolehkirimwa =
+                    $statusBolehKirim
+                    && !$item->sudahdiperpanjang
+                    && !$item->sudahterkirimharini;
+            }
 
             return $item;
         });
 
-        // Statistik berdasarkan seluruh dokumen dalam kewenangan pengguna.
+        // Statistik seluruh dokumen dalam kewenangan pengguna.
         $semuaDokumen = $this->queryDokumen()->get();
 
         $ringkasan = [
@@ -307,7 +428,6 @@ class ControllerMasaBerlaku extends Controller
             }
         }
 
-        // Variabel dikirim sesuai kebutuhan setiap tampilan.
         return view($this->halaman('index'), [
             'dataDokumen' => $dataDokumen,
             'ringkasan' => $ringkasan,
@@ -329,7 +449,10 @@ class ControllerMasaBerlaku extends Controller
         $this->pengguna();
 
         $dokumen = $this->queryDokumen()
-            ->where('dokumensekolah.iddokumen', $iddokumen)
+            ->where(
+                'dokumensekolah.iddokumen',
+                $iddokumen
+            )
             ->whereNotNull('dokumensekolah.iddokumen')
             ->first();
 

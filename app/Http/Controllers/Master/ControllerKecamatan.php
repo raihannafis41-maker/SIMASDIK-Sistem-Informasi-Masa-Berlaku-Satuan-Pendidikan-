@@ -38,9 +38,7 @@ class ControllerKecamatan extends Controller
 
         $kecamatan = $query
             ->orderBy('kecamatan.namakecamatan')
-            ->paginate(10)
-            ->withQueryString();
-
+            ->get();
         return view('admin.wilayah.kecamatan.index', compact('kecamatan'));
     }
 
@@ -65,6 +63,18 @@ class ControllerKecamatan extends Controller
                 'unique:kecamatan,kodewilayah',
             ],
             'aktif' => ['required', 'boolean'],
+        ], [
+            'namakecamatan.required' => 'Nama kecamatan wajib diisi.',
+            'namakecamatan.string' => 'Nama kecamatan harus berupa teks.',
+            'namakecamatan.max' => 'Nama kecamatan maksimal 100 karakter.',
+            'namakecamatan.unique' => 'Nama kecamatan tersebut sudah terdaftar.',
+
+            'kodewilayah.string' => 'Kode wilayah harus berupa teks.',
+            'kodewilayah.max' => 'Kode wilayah maksimal 30 karakter.',
+            'kodewilayah.unique' => 'Kode wilayah tersebut sudah digunakan.',
+
+            'aktif.required' => 'Status kecamatan wajib dipilih.',
+            'aktif.boolean' => 'Status kecamatan tidak valid.',
         ]);
 
         $data['createdat'] = now();
@@ -101,15 +111,29 @@ class ControllerKecamatan extends Controller
                 'required',
                 'string',
                 'max:100',
-                Rule::unique('kecamatan', 'namakecamatan')->ignore($id, 'idkecamatan'),
+                Rule::unique('kecamatan', 'namakecamatan')
+                    ->ignore($id, 'idkecamatan'),
             ],
             'kodewilayah' => [
                 'nullable',
                 'string',
                 'max:30',
-                Rule::unique('kecamatan', 'kodewilayah')->ignore($id, 'idkecamatan'),
+                Rule::unique('kecamatan', 'kodewilayah')
+                    ->ignore($id, 'idkecamatan'),
             ],
             'aktif' => ['required', 'boolean'],
+        ], [
+            'namakecamatan.required' => 'Nama kecamatan wajib diisi.',
+            'namakecamatan.string' => 'Nama kecamatan harus berupa teks.',
+            'namakecamatan.max' => 'Nama kecamatan maksimal 100 karakter.',
+            'namakecamatan.unique' => 'Nama kecamatan tersebut sudah terdaftar.',
+
+            'kodewilayah.string' => 'Kode wilayah harus berupa teks.',
+            'kodewilayah.max' => 'Kode wilayah maksimal 30 karakter.',
+            'kodewilayah.unique' => 'Kode wilayah tersebut sudah digunakan.',
+
+            'aktif.required' => 'Status kecamatan wajib dipilih.',
+            'aktif.boolean' => 'Status kecamatan tidak valid.',
         ]);
 
         $data['updatedat'] = now();
@@ -122,7 +146,6 @@ class ControllerKecamatan extends Controller
             ->route('admin.kecamatan.index')
             ->with('success', 'Data kecamatan berhasil diperbarui.');
     }
-
     public function destroy(int $id)
     {
         $dataKecamatan = DB::table('kecamatan')
